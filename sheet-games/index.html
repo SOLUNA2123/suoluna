@@ -1,0 +1,570 @@
+<title>Q4_매출분석.xlsx</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: a generic office spreadsheet window — title bar, menu, toolbar, formula bar, grid, sheet tabs, status bar. Single light look on purpose (it must look like a work document). */
+:root {
+  --chrome: #f4f5f3;
+  --chrome-line: #d9dcd7;
+  --grid: #e3e5e1;
+  --hdr: #eef0ec;
+  --hdr-fg: #5b605a;
+  --fg: #1f2421;
+  --muted: #7a807a;
+  --accent: #2f6f5e;
+  --accent-soft: #dcebe5;
+  --link: #1f5fa8;
+  --neg: #b3261e;
+  --pos: #1d6b3a;
+  --sel: #2f6f5e;
+  --rowhl: #fff7d6;
+  --p: #dbe7f7;
+  --b: #f7dcdc;
+  --t: #dcefdc;
+  --font-ui: "Segoe UI", -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", Arial, sans-serif;
+  --font-cell: Arial, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  color-scheme: light;
+}
+html, body { height: 100%; }
+body { background: var(--chrome); color: var(--fg); font-family: var(--font-ui); font-size: 13px; }
+.app {
+  height: 100%; display: flex; flex-direction: column; box-sizing: border-box;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 6px;
+}
+.titlebar { display: flex; align-items: center; gap: 10px; padding-block: 4px; min-width: 0; }
+.titlebar svg { flex: none; }
+.docname { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.saved { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.menu { display: flex; gap: 2px; flex-wrap: wrap; padding-block: 2px; }
+.menu span { padding: 3px 8px; border-radius: 4px; cursor: default; color: #333; }
+.menu span:hover { background: var(--hdr); }
+.toolbar { display: flex; gap: 2px; align-items: center; flex-wrap: wrap; padding: 4px 6px; background: #fff; border: 1px solid var(--chrome-line); border-radius: 6px; margin-block: 4px; }
+.toolbar .tb { min-width: 26px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; color: #444; font-size: 12px; padding: 0 5px; cursor: default; }
+.toolbar .tb:hover { background: var(--hdr); }
+.toolbar .sep { width: 1px; height: 18px; background: var(--chrome-line); margin: 0 4px; }
+.fbar { display: flex; align-items: stretch; background: #fff; border: 1px solid var(--chrome-line); height: 26px; min-width: 0; }
+.namebox { width: 70px; flex: none; border-right: 1px solid var(--chrome-line); display: flex; align-items: center; padding: 0 8px; font-family: var(--font-cell); font-size: 12px; }
+.fx { flex: none; padding: 0 8px; color: var(--muted); font-style: italic; display: flex; align-items: center; border-right: 1px solid var(--chrome-line); }
+.formula { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 8px; font-family: var(--font-cell); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gridwrap { flex: 1; min-height: 0; overflow: auto; background: #fff; border: 1px solid var(--chrome-line); border-top: 0; }
+table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(--font-cell); font-size: 12.5px; color: var(--fg); }
+.sheet th, .sheet td { height: 21px; border: 1px solid var(--grid); padding: 0 5px; white-space: nowrap; overflow: visible; box-sizing: border-box; font-size: 12.5px; }
+.sheet thead th { position: sticky; top: 0; z-index: 3; background: var(--hdr); color: var(--hdr-fg); font-weight: 400; text-align: center; border-color: var(--chrome-line); }
+.sheet th.rh { position: sticky; left: 0; z-index: 2; background: var(--hdr); color: var(--hdr-fg); font-weight: 400; text-align: center; width: 38px; border-color: var(--chrome-line); }
+.sheet thead th.corner { left: 0; z-index: 4; }
+.sheet td { cursor: cell; }
+.sheet td.sel { outline: 2px solid var(--sel); outline-offset: -2px; }
+.sheet td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.sheet td.ctr { text-align: center; }
+.sheet td.b { font-weight: 700; }
+.sheet td.title { font-size: 16px; font-weight: 700; }
+.sheet td.muted { color: var(--muted); }
+.sheet td.hd { background: var(--hdr); font-weight: 700; }
+.sheet td.hl { background: var(--rowhl); }
+.sheet td.red { color: var(--neg); }
+.sheet td.pos { color: var(--pos); }
+.sheet td.neg { color: var(--neg); }
+.sheet td.err { color: var(--neg); font-weight: 700; }
+.sheet td.card { text-align: center; font-variant-numeric: tabular-nums; }
+.sheet td.act { color: var(--link); text-decoration: underline; cursor: pointer; text-align: center; }
+.sheet td.act:hover { background: #eef4fb; }
+.sheet td.act.off { color: #b0b4b0; text-decoration: none; cursor: default; background: none; }
+.sheet td.fillP { background: var(--p); text-align: center; font-weight: 700; color: #1f4f8a; }
+.sheet td.fillB { background: var(--b); text-align: center; font-weight: 700; color: #8a1f1f; }
+.sheet td.fillT { background: var(--t); text-align: center; font-weight: 700; color: #1f6a2a; }
+.sheet td.inp { padding: 0; }
+.sheet td.inp input { width: 100%; height: 19px; border: 0; padding: 0 5px; box-sizing: border-box; font: inherit; text-align: right; background: #fffef4; color: var(--fg); }
+.sheet td.inp input:focus { outline: 2px solid var(--sel); outline-offset: -2px; }
+.tabs { display: flex; align-items: stretch; gap: 0; background: var(--chrome); border: 1px solid var(--chrome-line); border-top: 0; overflow-x: auto; }
+.tabs button { font: inherit; font-size: 12.5px; border: 0; border-right: 1px solid var(--chrome-line); background: transparent; padding: 5px 14px; cursor: pointer; color: #444; white-space: nowrap; }
+.tabs button[aria-selected="true"] { background: #fff; color: var(--accent); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.tabs button:focus-visible { outline: 2px solid var(--sel); outline-offset: -2px; }
+.tabs .plus { color: var(--muted); }
+.status { display: flex; justify-content: space-between; gap: 12px; padding: 4px 4px 0; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+.status b { color: var(--fg); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) { .sheet td.flash { animation: fl .5s ease-out; } @keyframes fl { from { background: var(--accent-soft); } } }
+@media (max-width: 560px) { .toolbar, .saved { display: none; } }
+</style>
+
+<div class="app">
+  <div class="titlebar">
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="2" width="18" height="16" rx="2" fill="#2f6f5e"/><path d="M1 7h18M1 12h18M7 2v16M13 2v16" stroke="#fff" stroke-width="1.2" opacity=".85"/></svg>
+    <span class="docname" id="docname">Q4_매출분석.xlsx</span>
+    <span class="saved">모든 변경사항이 저장됨</span>
+  </div>
+  <div class="menu" aria-hidden="true"><span>파일</span><span>편집</span><span>보기</span><span>삽입</span><span>서식</span><span>데이터</span><span>도구</span><span>도움말</span></div>
+  <div class="toolbar" aria-hidden="true">
+    <span class="tb">↶</span><span class="tb">↷</span><span class="tb">🖶</span><span class="sep"></span>
+    <span class="tb">100%</span><span class="sep"></span>
+    <span class="tb">₩</span><span class="tb">%</span><span class="tb">.0</span><span class="tb">.00</span><span class="sep"></span>
+    <span class="tb">맑은 고딕 ▾</span><span class="tb">10 ▾</span><span class="sep"></span>
+    <span class="tb"><b>B</b></span><span class="tb"><i>I</i></span><span class="tb"><s>S</s></span><span class="tb"><u>A</u></span><span class="sep"></span>
+    <span class="tb">⊞</span><span class="tb">≡</span><span class="tb">Σ</span>
+  </div>
+  <div class="fbar">
+    <div class="namebox" id="namebox">A1</div>
+    <div class="fx">fx</div>
+    <div class="formula" id="formula"></div>
+  </div>
+  <div class="gridwrap" id="gridwrap"><table class="sheet" id="sheet"></table></div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="status"><span id="stLeft">준비</span><span id="stRight"></span></div>
+</div>
+
+<script>
+(() => {
+  const COLS = 14, ROWS = 40;
+  const COLW = [104, 66, 66, 66, 66, 66, 66, 66, 72, 72, 72, 66, 66, 66];
+  const LETTERS = Array.from({ length: COLS }, (_, i) => String.fromCharCode(65 + i));
+  const STORE = 'sheetgames.v1';
+  const START = 1000, MINBET = 10;
+
+  // ---------- persistence ----------
+  const S = { bal: START, plain: false, hist: [], bead: [], bjBet: 50, bacBets: { p: 0, b: 0, t: 0, pp: 0, bp: 0 }, lastBac: null, recent: [] };
+  try { const raw = localStorage.getItem(STORE); if (raw) Object.assign(S, JSON.parse(raw)); } catch (e) {}
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} }
+
+  // ---------- cards ----------
+  const SUITS = ['♠', '♥', '♦', '♣'], RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  function rnd(n) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
+  function Shoe(decks, cutFrac) {
+    let cards = [];
+    const fill = () => { cards = []; for (let d = 0; d < decks; d++) for (const s of SUITS) for (const r of RANKS) cards.push({ r, s });
+      for (let i = cards.length - 1; i > 0; i--) { const j = rnd(i + 1); [cards[i], cards[j]] = [cards[j], cards[i]]; } };
+    fill();
+    const total = decks * 52;
+    return { draw: () => { if (!cards.length) fill(); return cards.pop(); },
+             maybeShuffle: () => { if (cards.length < total * (1 - cutFrac)) { fill(); return true; } return false; },
+             left: () => cards.length };
+  }
+  const bjShoe = Shoe(6, 0.75), bacShoe = Shoe(8, 0.8);
+  const isRed = c => c.s === '♥' || c.s === '♦';
+  const cardText = c => S.plain ? c.r : c.r + c.s;
+
+  // ---------- grid model ----------
+  let model;
+  function blank() { model = Array.from({ length: ROWS }, () => Array.from({ length: COLS }, () => null)); }
+  function put(r, c, v, cls = '', extra = {}) { if (r < ROWS && c < COLS) model[r][c] = Object.assign({ v: v == null ? '' : String(v), cls }, extra); }
+  const fmt = n => Math.round(n).toLocaleString('ko-KR');
+  const sfmt = n => (n > 0 ? '+' : '') + fmt(n);
+
+  const sheet = document.getElementById('sheet');
+  (function build() {
+    let h = '<colgroup><col style="width:38px">' + COLW.map(w => `<col style="width:${w}px">`).join('') + '</colgroup>';
+    h += '<thead><tr><th class="corner"></th>' + LETTERS.map(l => `<th>${l}</th>`).join('') + '</tr></thead><tbody>';
+    for (let r = 0; r < ROWS; r++) { h += `<tr><th class="rh">${r + 1}</th>`; for (let c = 0; c < COLS; c++) h += `<td data-r="${r}" data-c="${c}"></td>`; h += '</tr>'; }
+    sheet.innerHTML = h + '</tbody>';
+    sheet.style.width = (38 + COLW.reduce((a, b) => a + b, 0)) + 'px';
+  })();
+  const tds = [...sheet.querySelectorAll('td')];
+  const tdAt = (r, c) => tds[r * COLS + c];
+
+  function paint() {
+    const focused = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.key;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const td = tdAt(r, c), m = model[r][c];
+      const wasSel = td.classList.contains('sel');
+      td.className = (m ? m.cls : '') + (wasSel ? ' sel' : '');
+      delete td.dataset.act; delete td.dataset.f;
+      if (!m) { td.textContent = ''; continue; }
+      if (m.f) td.dataset.f = m.f;
+      if (m.act) td.dataset.act = m.act;
+      if (m.input) {
+        td.classList.add('inp');
+        let inp = td.querySelector('input');
+        if (!inp || inp.dataset.key !== m.input) { td.innerHTML = `<input id="in-${m.input}" data-key="${m.input}" inputmode="numeric" autocomplete="off">`; inp = td.querySelector('input'); }
+        if (focused !== m.input) inp.value = m.v;
+      } else td.textContent = m.v;
+    }
+  }
+
+  // ---------- selection / formula bar ----------
+  const namebox = document.getElementById('namebox'), formula = document.getElementById('formula');
+  let selTd = null;
+  function select(td) {
+    if (selTd) selTd.classList.remove('sel');
+    selTd = td; td.classList.add('sel');
+    namebox.textContent = LETTERS[+td.dataset.c] + (+td.dataset.r + 1);
+    const inp = td.querySelector('input');
+    formula.textContent = td.dataset.f || (inp ? inp.value : td.textContent);
+  }
+  sheet.addEventListener('click', e => {
+    const td = e.target.closest('td'); if (!td) return;
+    select(td);
+    const act = td.dataset.act;
+    if (act && !td.classList.contains('off')) { run(act); }
+  });
+  sheet.addEventListener('input', e => {
+    const k = e.target.dataset.key; if (!k) return;
+    const v = Math.max(0, Math.floor(Number(e.target.value.replace(/[^0-9]/g, '')) || 0));
+    if (k === 'bj') S.bjBet = v; else if (k.startsWith('bac-')) S.bacBets[k.slice(4)] = v;
+    save(); updateStatus();
+  });
+  sheet.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.dataset.key) { e.preventDefault(); e.target.blur(); run(tab === 'bj' ? 'bj-deal' : 'bac-deal'); }
+  });
+
+  // ---------- history ----------
+  function log(game, bet, result, delta) {
+    const d = new Date();
+    const ts = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    S.hist.unshift({ ts, game, bet, result, delta, bal: S.bal });
+    if (S.hist.length > 300) S.hist.length = 300;
+    S.recent.unshift(delta); if (S.recent.length > 12) S.recent.length = 12;
+    save();
+  }
+
+  // ---------- blackjack ----------
+  const bj = { phase: 'bet', dealer: [], hands: [], act: 0, msg: '베팅액을 입력하고 [딜]을 누르세요. (Enter)', msgCls: 'muted', roundBet: 0, roundStart: 0 };
+  const val = c => c.r === 'A' ? 1 : ['J', 'Q', 'K'].includes(c.r) ? 10 : +c.r;
+  function score(cards) { let t = 0, a = 0; for (const c of cards) { t += val(c); if (c.r === 'A') a++; } const soft = a > 0 && t + 10 <= 21; return { t: soft ? t + 10 : t, soft }; }
+  const isBJ = cards => cards.length === 2 && score(cards).t === 21;
+
+  function bjDeal() {
+    if (bj.phase === 'play') return;
+    const bet = S.bjBet;
+    if (bet < MINBET) return bjMsg(`최소 베팅은 ${MINBET}입니다.`, 'neg');
+    if (bet > S.bal) return bjMsg('잔액보다 큰 금액은 베팅할 수 없습니다.', 'neg');
+    const shuffled = bjShoe.maybeShuffle();
+    S.bal -= bet; bj.roundStart = S.bal + bet; bj.roundBet = bet;
+    bj.dealer = []; bj.hands = [{ cards: [], bet, done: false, res: '' }]; bj.act = 0;
+    const h = bj.hands[0];
+    h.cards.push(bjShoe.draw()); bj.dealer.push(bjShoe.draw()); h.cards.push(bjShoe.draw()); bj.dealer.push(bjShoe.draw());
+    bj.phase = 'play';
+    bjMsg(shuffled ? '새 슈로 섞었습니다. 히트(H) / 스탠드(S) / 더블(D) / 스플릿(P)' : '히트(H) / 스탠드(S) / 더블(D) / 스플릿(P)', 'muted');
+    const pBJ = isBJ(h.cards), dBJ = isBJ(bj.dealer);
+    if (pBJ || dBJ) { h.done = true; bjSettle(); }
+    else if (score(h.cards).t === 21) { h.done = true; bjNext(); }
+    save(); render();
+  }
+  function bjMsg(m, cls) { bj.msg = m; bj.msgCls = cls; render(); }
+  const cur = () => bj.hands[bj.act];
+  function bjHit() {
+    if (bj.phase !== 'play') return; const h = cur();
+    h.cards.push(bjShoe.draw());
+    const t = score(h.cards).t;
+    if (t >= 21) { h.done = true; bjNext(); }
+    render();
+  }
+  function bjStand() { if (bj.phase !== 'play') return; cur().done = true; bjNext(); render(); }
+  function canDouble() { const h = bj.phase === 'play' && cur(); return !!h && h.cards.length === 2 && S.bal >= h.bet && !h.splitAces; }
+  function canSplit() { const h = bj.phase === 'play' && cur(); return !!h && bj.hands.length === 1 && h.cards.length === 2 && val(h.cards[0]) === val(h.cards[1]) && S.bal >= h.bet; }
+  function bjDouble() {
+    if (!canDouble()) return; const h = cur();
+    S.bal -= h.bet; h.bet *= 2; h.doubled = true; h.cards.push(bjShoe.draw()); h.done = true; bjNext(); save(); render();
+  }
+  function bjSplit() {
+    if (!canSplit()) return; const h = cur();
+    S.bal -= h.bet;
+    const aces = h.cards[0].r === 'A';
+    const h2 = { cards: [h.cards.pop()], bet: h.bet, done: false, res: '', split: true, splitAces: aces };
+    h.split = true; h.splitAces = aces;
+    h.cards.push(bjShoe.draw()); h2.cards.push(bjShoe.draw());
+    bj.hands.push(h2);
+    if (aces) { h.done = true; h2.done = true; }
+    else { if (score(h.cards).t === 21) h.done = true; if (score(h2.cards).t === 21) h2.done = true; }
+    bjNext(); save(); render();
+  }
+  function bjNext() {
+    while (bj.act < bj.hands.length && bj.hands[bj.act].done) bj.act++;
+    if (bj.act >= bj.hands.length) bjSettle();
+  }
+  function bjSettle() {
+    const dealer = bj.dealer;
+    const single = bj.hands.length === 1 && !bj.hands[0].split;
+    const pBJ = single && isBJ(bj.hands[0].cards), dBJ = isBJ(dealer);
+    const live = bj.hands.some(h => score(h.cards).t <= 21);
+    if (!(pBJ || dBJ) && live) { while (score(dealer).t < 17) dealer.push(bjShoe.draw()); }
+    const d = score(dealer).t;
+    let ret = 0, totalBet = 0;
+    for (const h of bj.hands) {
+      const p = score(h.cards).t; totalBet += h.bet;
+      if (pBJ && dBJ) { h.res = '푸시'; ret += h.bet; }
+      else if (pBJ) { h.res = '블랙잭'; ret += h.bet * 2.5; }
+      else if (dBJ) { h.res = '패'; }
+      else if (p > 21) { h.res = '버스트'; }
+      else if (d > 21 || p > d) { h.res = '승'; ret += h.bet * 2; }
+      else if (p === d) { h.res = '푸시'; ret += h.bet; }
+      else { h.res = '패'; }
+    }
+    ret = Math.floor(ret);
+    S.bal += ret;
+    const delta = ret - totalBet;
+    bj.phase = 'done';
+    const resTxt = bj.hands.map(h => h.res).join(' / ');
+    bj.msg = `${resTxt} · 손익 ${sfmt(delta)}` + (dBJ ? ' (딜러 블랙잭)' : d > 21 ? ' (딜러 버스트)' : '') + '  — Enter로 다음 판';
+    bj.msgCls = delta > 0 ? 'pos' : delta < 0 ? 'neg' : 'muted';
+    log('블랙잭', totalBet, resTxt, delta);
+  }
+  function bjAdj(k) {
+    if (bj.phase === 'play') return;
+    const b = S.bjBet;
+    S.bjBet = k === 'half' ? Math.max(MINBET, Math.floor(b / 2)) : k === 'x2' ? b * 2 : k === 'max' ? S.bal : b + k;
+    S.bjBet = Math.min(Math.max(0, S.bjBet), Math.max(S.bal, MINBET));
+    save(); render();
+  }
+
+  function renderBJ() {
+    put(0, 0, 'Q4 매출 요약', 'title');
+    put(1, 0, '단위: 천원 · 작성: 경영지원팀 · 기준일 ' + new Date().toISOString().slice(0, 10), 'muted');
+    const hdr = ['구분', '항목1', '항목2', '항목3', '항목4', '항목5', '항목6', '항목7', '합계', '베팅', '결과'];
+    hdr.forEach((h, i) => put(3, i, h, 'hd' + (i ? ' ctr' : '')));
+    const playing = bj.phase === 'play';
+    // dealer row
+    put(4, 0, 'D · 본사', 'b');
+    bj.dealer.slice(0, 7).forEach((c, i) => {
+      if (playing && i === 1) put(4, 1 + i, '#N/A', 'card err', { f: '=VLOOKUP(B5,원본데이터!A:F,6,FALSE)' });
+      else put(4, 1 + i, cardText(c), 'card' + (isRed(c) ? ' red' : ''));
+    });
+    if (bj.dealer.length) {
+      const s = playing ? score([bj.dealer[0]]) : score(bj.dealer);
+      put(4, 8, playing ? s.t + '+?' : s.t, 'num b', { f: '=SUM(B5:H5)' });
+      if (!playing) put(4, 10, s.t > 21 ? 'BUST' : isBJ(bj.dealer) ? 'BJ' : '', 'ctr' + (s.t > 21 ? ' pos' : ''));
+    }
+    // player rows
+    const hands = bj.hands.length ? bj.hands : [{ cards: [], bet: 0, res: '' }];
+    hands.forEach((h, k) => {
+      const r = 5 + k, active = playing && k === bj.act;
+      put(r, 0, 'P · 지점' + (k + 1), 'b' + (active ? ' hl' : ''));
+      h.cards.slice(0, 7).forEach((c, i) => put(r, 1 + i, cardText(c), 'card' + (isRed(c) ? ' red' : '') + (active ? ' hl' : '')));
+      for (let i = h.cards.length; i < 7; i++) if (active) put(r, 1 + i, '', 'hl');
+      if (h.cards.length) {
+        const s = score(h.cards);
+        put(r, 8, (s.soft && s.t < 21 && playing ? 'S' : '') + s.t, 'num b' + (active ? ' hl' : ''), { f: `=SUM(B${r + 1}:H${r + 1})` });
+        put(r, 9, fmt(h.bet) + (h.doubled ? ' (×2)' : ''), 'num' + (active ? ' hl' : ''));
+        const rc = h.res === '승' || h.res === '블랙잭' ? 'pos' : h.res === '패' || h.res === '버스트' ? 'neg' : '';
+        put(r, 10, h.res, 'ctr ' + rc + (active ? ' hl' : ''));
+      }
+    });
+    // bet row
+    const lock = playing ? ' off' : '';
+    put(8, 0, '베팅액', 'b');
+    put(8, 1, playing ? fmt(bj.roundBet) : S.bjBet, playing ? 'num' : 'num', playing ? {} : { input: 'bj' });
+    [['+10', 10], ['+50', 50], ['+100', 100], ['½', 'half'], ['×2', 'x2'], ['MAX', 'max']].forEach(([t, k], i) => put(8, 2 + i, t, 'act' + lock, { act: 'bj-adj:' + k }));
+    put(9, 0, '실행', 'b');
+    put(9, 1, '딜 ↵', 'act' + lock, { act: 'bj-deal' });
+    put(9, 2, '히트 H', 'act' + (playing ? '' : ' off'), { act: 'bj-hit' });
+    put(9, 3, '스탠드 S', 'act' + (playing ? '' : ' off'), { act: 'bj-stand' });
+    put(9, 4, '더블 D', 'act' + (canDouble() ? '' : ' off'), { act: 'bj-double' });
+    put(9, 5, '스플릿 P', 'act' + (canSplit() ? '' : ' off'), { act: 'bj-split' });
+    put(11, 0, '메모', 'b');
+    put(11, 1, bj.msg, bj.msgCls);
+    commonFooter(13, 'S17 · 블랙잭 3:2 · 6덱 · 스플릿 1회 · 더블 2장에서');
+  }
+
+  // ---------- baccarat ----------
+  const bac = { phase: 'bet', p: [], b: [], msg: '베팅 칸에 금액을 넣거나 +버튼을 누른 뒤 [딜]을 누르세요. (Enter)', msgCls: 'muted', res: {} };
+  const bv = c => ['10', 'J', 'Q', 'K'].includes(c.r) ? 0 : c.r === 'A' ? 1 : +c.r;
+  const bt = cards => cards.reduce((s, c) => s + bv(c), 0) % 10;
+  const BETS = [['p', 'Player', '1:1'], ['b', 'Banker', '0.95:1'], ['t', 'Tie', '8:1'], ['pp', 'P 페어', '11:1'], ['bp', 'B 페어', '11:1']];
+  const bacTotal = () => Object.values(S.bacBets).reduce((a, b) => a + b, 0);
+
+  function bacDeal() {
+    const total = bacTotal();
+    if (total < MINBET) return bacMsg(`최소 베팅은 합계 ${MINBET}입니다.`, 'neg');
+    if (total > S.bal) return bacMsg('잔액보다 큰 금액은 베팅할 수 없습니다.', 'neg');
+    const shuffled = bacShoe.maybeShuffle();
+    S.bal -= total;
+    const P = [bacShoe.draw()], B = [bacShoe.draw()]; P.push(bacShoe.draw()); B.push(bacShoe.draw());
+    let pt = bt(P), btot = bt(B);
+    if (!(pt >= 8 || btot >= 8)) {
+      let third = null;
+      if (pt <= 5) { third = bacShoe.draw(); P.push(third); }
+      btot = bt(B);
+      let bDraw;
+      if (third === null) bDraw = btot <= 5;
+      else { const t = bv(third);
+        bDraw = btot <= 2 || (btot === 3 && t !== 8) || (btot === 4 && t >= 2 && t <= 7) || (btot === 5 && t >= 4 && t <= 7) || (btot === 6 && (t === 6 || t === 7)); }
+      if (bDraw) B.push(bacShoe.draw());
+    }
+    pt = bt(P); btot = bt(B);
+    const win = pt > btot ? 'P' : btot > pt ? 'B' : 'T';
+    const pPair = P[0].r === P[1].r, bPair = B[0].r === B[1].r;
+    const bb = S.bacBets, res = {};
+    let ret = 0;
+    res.p = win === 'P' ? bb.p * 2 : win === 'T' ? bb.p : 0;
+    res.b = win === 'B' ? bb.b + Math.floor(bb.b * 0.95) : win === 'T' ? bb.b : 0;
+    res.t = win === 'T' ? bb.t * 9 : 0;
+    res.pp = pPair ? bb.pp * 12 : 0;
+    res.bp = bPair ? bb.bp * 12 : 0;
+    for (const k in res) { ret += res[k]; res[k] = res[k] - bb[k]; }
+    S.bal += ret;
+    const delta = ret - total;
+    bac.p = P; bac.b = B; bac.res = res; bac.phase = 'done'; bac.win = win;
+    S.bead.push(win); if (S.bead.length > 600) S.bead.splice(0, 6 * 50);
+    S.lastBac = { ...bb };
+    const wt = win === 'P' ? 'Player 승' : win === 'B' ? 'Banker 승' : 'Tie';
+    bac.msg = `${wt} (${pt} : ${btot})${pPair ? ' · P페어' : ''}${bPair ? ' · B페어' : ''} · 손익 ${sfmt(delta)}${shuffled ? ' · 새 슈' : ''}`;
+    bac.msgCls = delta > 0 ? 'pos' : delta < 0 ? 'neg' : 'muted';
+    log('바카라', total, wt, delta);
+    if (total > S.bal) bac.msg += ' · 잔액 부족으로 다음 베팅을 줄이세요';
+    render();
+  }
+  function bacMsg(m, cls) { bac.msg = m; bac.msgCls = cls; render(); }
+  function bacAdd(k, n) { S.bacBets[k] = n === 0 ? 0 : (S.bacBets[k] || 0) + n; save(); render(); }
+
+  function renderBAC() {
+    put(0, 0, '지역별 실적 비교', 'title');
+    put(1, 0, '단위: 천원 · P/B 지역 분기 비교 · 자동 집계', 'muted');
+    ['구분', '1차', '2차', '3차', '점수', '판정'].forEach((h, i) => put(3, i, h, 'hd' + (i ? ' ctr' : '')));
+    put(4, 0, 'P 지역', 'b'); put(5, 0, 'B 지역', 'b');
+    if (bac.p.length) {
+      bac.p.forEach((c, i) => put(4, 1 + i, cardText(c), 'card' + (isRed(c) ? ' red' : '')));
+      bac.b.forEach((c, i) => put(5, 1 + i, cardText(c), 'card' + (isRed(c) ? ' red' : '')));
+      put(4, 4, bt(bac.p), 'num b', { f: '=MOD(SUM(B5:D5),10)' }); put(5, 4, bt(bac.b), 'num b', { f: '=MOD(SUM(B6:D6),10)' });
+      put(4, 5, bac.win === 'P' ? '승' : bac.win === 'T' ? '동률' : '', 'ctr pos');
+      put(5, 5, bac.win === 'B' ? '승' : bac.win === 'T' ? '동률' : '', 'ctr pos');
+    }
+    ['항목', '배당', '베팅', '손익', '+10', '+50', '+100', '지움'].forEach((h, i) => put(7, i, h, 'hd' + (i ? ' ctr' : '')));
+    BETS.forEach(([k, name, odds], i) => {
+      const r = 8 + i;
+      put(r, 0, name, 'b'); put(r, 1, odds, 'ctr muted');
+      put(r, 2, S.bacBets[k] || 0, 'num', { input: 'bac-' + k });
+      const d = bac.phase === 'done' && bac.res[k] !== undefined && S.lastBac && S.lastBac[k] ? bac.res[k] : null;
+      put(r, 3, d === null ? '' : sfmt(d), 'num ' + (d > 0 ? 'pos' : d < 0 ? 'neg' : ''));
+      put(r, 4, '+10', 'act', { act: `bac-add:${k}:10` }); put(r, 5, '+50', 'act', { act: `bac-add:${k}:50` });
+      put(r, 6, '+100', 'act', { act: `bac-add:${k}:100` }); put(r, 7, '0', 'act', { act: `bac-add:${k}:0` });
+    });
+    put(13, 0, '합계', 'b'); put(13, 2, fmt(bacTotal()), 'num b', { f: '=SUM(C9:C13)' });
+    put(14, 0, '실행', 'b');
+    put(14, 1, '딜 ↵', 'act', { act: 'bac-deal' });
+    put(14, 2, '반복 R', 'act' + (S.lastBac ? '' : ' off'), { act: 'bac-repeat' });
+    put(14, 3, '전체 지움', 'act', { act: 'bac-clear' });
+    put(16, 0, '메모', 'b'); put(16, 1, bac.msg, bac.msgCls);
+    // bead road
+    put(18, 0, '추이', 'b');
+    const n = S.bead.length, cols = Math.ceil(n / 6), first = Math.max(0, cols - 12);
+    for (let i = first * 6; i < n; i++) {
+      const col = Math.floor(i / 6) - first, row = i % 6, w = S.bead[i];
+      put(18 + row, 1 + col, w, 'fill' + w);
+    }
+    const cnt = { P: 0, B: 0, T: 0 }; S.bead.forEach(w => cnt[w]++);
+    put(19, 0, `P ${cnt.P} · B ${cnt.B} · T ${cnt.T}`, 'muted');
+    commonFooter(25, '8덱 · Banker 수수료 5% · Tie 8:1 · 페어 11:1 · 표준 3번째 카드 규칙');
+  }
+
+  function commonFooter(r, rules) {
+    put(r, 0, '잔액', 'b'); put(r, 1, fmt(S.bal), 'num b', { f: '=SUM(로그!E:E)+1000' });
+    if (S.bal < MINBET && bj.phase !== 'play') put(r, 2, '예산 재편성 (+1,000)', 'act', { act: 'refill' });
+    put(r + 1, 0, '최근', 'b');
+    S.recent.slice(0, 12).forEach((d, i) => put(r + 1, 1 + i, sfmt(d), 'num ' + (d > 0 ? 'pos' : d < 0 ? 'neg' : 'muted')));
+    put(r + 2, 0, '규칙', 'b'); put(r + 2, 1, rules, 'muted');
+    put(r + 3, 0, '단축키', 'b'); put(r + 3, 1, 'Esc: 원본데이터 시트로 전환/복귀 · V: 카드 표기 전환 (무늬 표시/숫자만)', 'muted');
+  }
+
+  // ---------- log sheet ----------
+  function renderLog() {
+    ['일시', '시트', '베팅', '결과', '손익', '잔액'].forEach((h, i) => put(0, i, h, 'hd' + (i ? ' ctr' : '')));
+    put(0, 7, '잔액 초기화 (1,000)', 'act', { act: 'reset' });
+    put(1, 7, '로그 비우기', 'act', { act: 'clearlog' });
+    S.hist.slice(0, ROWS - 1).forEach((h, i) => {
+      const r = 1 + i;
+      put(r, 0, h.ts); put(r, 1, h.game, 'ctr'); put(r, 2, fmt(h.bet), 'num'); put(r, 3, h.result, 'ctr');
+      put(r, 4, sfmt(h.delta), 'num ' + (h.delta > 0 ? 'pos' : h.delta < 0 ? 'neg' : ''));
+      put(r, 5, fmt(h.bal), 'num');
+    });
+    if (!S.hist.length) put(1, 0, '아직 기록이 없습니다. 다른 시트에서 한 판 해보세요.', 'muted');
+  }
+
+  // ---------- decoy sheet ----------
+  const REG = ['서울', '경기', '인천', '부산', '대구', '광주', '대전', '울산', '세종', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
+  function seeded(i) { const x = Math.sin(i * 9301 + 49297) * 233280; return x - Math.floor(x); }
+  let decoySum = 0;
+  function renderDecoy() {
+    put(0, 0, '2026년 4분기 지역별 매출 원본', 'title');
+    put(1, 0, '단위: 천원 · 출처: ERP 추출(12/01 09:00) · 수정 금지', 'muted');
+    ['지역', '10월', '11월', '12월(E)', '분기합계', '전분기', '증감률', '목표', '달성률', '담당'].forEach((h, i) => put(3, i, h, 'hd' + (i ? ' ctr' : '')));
+    const owners = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임'];
+    let tot = [0, 0, 0, 0, 0, 0];
+    REG.forEach((g, i) => {
+      const r = 4 + i, base = 180000 + Math.floor(seeded(i) * 620000);
+      const m = [0, 1, 2].map(k => Math.floor(base * (0.9 + seeded(i * 7 + k) * 0.25)));
+      const q = m[0] + m[1] + m[2], prev = Math.floor(q * (0.85 + seeded(i * 3) * 0.25)), goal = Math.floor(q * (0.92 + seeded(i * 5) * 0.16));
+      put(r, 0, g);
+      m.forEach((v, k) => put(r, 1 + k, fmt(v), 'num'));
+      put(r, 4, fmt(q), 'num b', { f: `=SUM(B${r + 1}:D${r + 1})` });
+      put(r, 5, fmt(prev), 'num');
+      const gr = (q / prev - 1) * 100;
+      put(r, 6, (gr >= 0 ? '' : '') + gr.toFixed(1) + '%', 'num ' + (gr < 0 ? 'neg' : ''), { f: `=E${r + 1}/F${r + 1}-1` });
+      put(r, 7, fmt(goal), 'num');
+      put(r, 8, (q / goal * 100).toFixed(1) + '%', 'num', { f: `=E${r + 1}/H${r + 1}` });
+      put(r, 9, owners[i % 10] + '○○', 'ctr');
+      tot[0] += m[0]; tot[1] += m[1]; tot[2] += m[2]; tot[3] += q; tot[4] += prev; tot[5] += goal;
+    });
+    decoySum = tot[3];
+    const r = 4 + REG.length;
+    put(r, 0, '합계', 'hd');
+    [0, 1, 2, 3, 4].forEach((k, i) => put(r, [1, 2, 3, 4, 5][i], fmt(tot[k]), 'hd num', { f: `=SUM(${LETTERS[1 + i]}5:${LETTERS[1 + i]}${r})` }));
+    put(r, 6, ((tot[3] / tot[4] - 1) * 100).toFixed(1) + '%', 'hd num'); put(r, 7, fmt(tot[5]), 'hd num');
+    put(r, 8, (tot[3] / tot[5] * 100).toFixed(1) + '%', 'hd num'); put(r, 9, '', 'hd');
+    put(r + 2, 0, '※ 12월은 1~4주 실적 기준 추정치. 확정치는 1/5 업데이트 예정.', 'muted');
+  }
+
+  // ---------- tabs / render ----------
+  const TABS = [['decoy', '원본데이터'], ['bj', 'Q4 요약'], ['bac', '지역별'], ['log', '로그']];
+  let tab = 'bj', prevTab = 'bj';
+  try { const t = localStorage.getItem(STORE + '.tab'); if (t && TABS.some(x => x[0] === t) && t !== 'decoy') tab = t; } catch (e) {}
+  const tabsEl = document.getElementById('tabs');
+  tabsEl.innerHTML = TABS.map(([k, n]) => `<button role="tab" id="tab-${k}" data-tab="${k}">${n}</button>`).join('') + '<button class="plus" tabindex="-1" aria-hidden="true">+</button>';
+  tabsEl.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
+  function setTab(t) {
+    tab = t; if (t !== 'decoy') { prevTab = t; try { localStorage.setItem(STORE + '.tab', t); } catch (e) {} }
+    document.getElementById('gridwrap').scrollTo(0, 0);
+    render();
+  }
+
+  function updateStatus() {
+    const right = document.getElementById('stRight'), left = document.getElementById('stLeft');
+    if (tab === 'decoy') { left.textContent = '준비'; right.innerHTML = `평균: <b>${fmt(decoySum / REG.length)}</b> &nbsp; 개수: <b>${REG.length}</b> &nbsp; 합계: <b>${fmt(decoySum)}</b>`; return; }
+    left.textContent = tab === 'log' ? `레코드 ${S.hist.length}개` : '준비';
+    const cnt = S.hist.length, sum = S.hist.reduce((a, h) => a + h.delta, 0);
+    right.innerHTML = `개수: <b>${fmt(cnt)}</b> &nbsp; 누적: <b>${sfmt(sum)}</b> &nbsp; 합계: <b>${fmt(S.bal)}</b>`;
+  }
+
+  function render() {
+    blank();
+    if (tab === 'bj') renderBJ(); else if (tab === 'bac') renderBAC(); else if (tab === 'log') renderLog(); else renderDecoy();
+    paint();
+    for (const b of tabsEl.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+    if (selTd) select(selTd); else select(tdAt(0, 0));
+    updateStatus();
+  }
+
+  function run(a) {
+    const [k, x, y] = a.split(':');
+    switch (k) {
+      case 'bj-deal': return bjDeal();
+      case 'bj-hit': return bjHit();
+      case 'bj-stand': return bjStand();
+      case 'bj-double': return bjDouble();
+      case 'bj-split': return bjSplit();
+      case 'bj-adj': return bjAdj(isNaN(+x) ? x : +x);
+      case 'bac-deal': return bacDeal();
+      case 'bac-add': return bacAdd(x, +y);
+      case 'bac-repeat': if (S.lastBac) { S.bacBets = { ...S.lastBac }; save(); } return render();
+      case 'bac-clear': for (const q in S.bacBets) S.bacBets[q] = 0; save(); return render();
+      case 'refill': S.bal += 1000; log('예산', 0, '재편성', 1000); save(); return render();
+      case 'reset': S.bal = START; S.recent = []; save(); return render();
+      case 'clearlog': S.hist = []; S.recent = []; save(); return render();
+    }
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); setTab(tab === 'decoy' ? prevTab : 'decoy'); return; }
+    if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key === 'v') { S.plain = !S.plain; save(); return render(); }
+    if (tab === 'bj') {
+      const map = { enter: 'bj-deal', h: 'bj-hit', s: 'bj-stand', d: 'bj-double', p: 'bj-split' };
+      if (map[key]) { e.preventDefault(); if (key === 'enter' && bj.phase === 'play') return; run(map[key]); }
+    } else if (tab === 'bac') {
+      if (key === 'enter') { e.preventDefault(); run('bac-deal'); }
+      else if (key === 'r') run('bac-repeat');
+    }
+  });
+
+  window.__sheetgames = { S, bj, bac, run, setTab };
+  render();
+})();
+</script>

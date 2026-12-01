@@ -121,7 +121,7 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
   const START = 1000, MINBET = 10;
 
   // ---------- persistence ----------
-  const S = { bal: START, plain: false, hist: [], bead: [], bjBet: 50, bacBets: { p: 0, b: 0, t: 0, pp: 0, bp: 0 }, lastBac: null, recent: [], pkBet: 20 };
+  const S = { bal: START, plain: false, hist: [], bead: [], bjBet: 50, bacBets: { p: 0, b: 0, t: 0, pp: 0, bp: 0 }, lastBac: null, recent: [], pkBet: 20, hlBet: 20 };
   try { const raw = localStorage.getItem(STORE); if (raw) Object.assign(S, JSON.parse(raw)); } catch (e) {}
   function save() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} }
 
@@ -198,11 +198,11 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
   sheet.addEventListener('input', e => {
     const k = e.target.dataset.key; if (!k) return;
     const v = Math.max(0, Math.floor(Number(e.target.value.replace(/[^0-9]/g, '')) || 0));
-    if (k === 'bj') S.bjBet = v; else if (k === 'pk') S.pkBet = v; else if (k.startsWith('bac-')) S.bacBets[k.slice(4)] = v;
+    if (k === 'bj') S.bjBet = v; else if (k === 'pk') S.pkBet = v; else if (k === 'hl') S.hlBet = v; else if (k.startsWith('bac-')) S.bacBets[k.slice(4)] = v;
     save(); updateStatus();
   });
   sheet.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && e.target.dataset.key) { e.preventDefault(); e.target.blur(); run(tab === 'bj' ? 'bj-deal' : tab === 'pk' ? 'pk-deal' : 'bac-deal'); }
+    if (e.key === 'Enter' && e.target.dataset.key) { e.preventDefault(); e.target.blur(); run(tab === 'bj' ? 'bj-deal' : tab === 'pk' ? 'pk-deal' : tab === 'hl' ? 'hl-start' : 'bac-deal'); }
   });
 
   // ---------- history ----------
@@ -446,7 +446,7 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
 
   function commonFooter(r, rules) {
     put(r, 0, '잔액', 'b'); put(r, 1, fmt(S.bal), 'num b', { f: '=SUM(로그!E:E)+1000' });
-    if (S.bal < MINBET && bj.phase !== 'play' && pk.phase !== 'play') put(r, 2, '예산 재편성 (+1,000)', 'act', { act: 'refill' });
+    if (S.bal < MINBET && bj.phase !== 'play' && pk.phase !== 'play' && hl.phase !== 'play') put(r, 2, '예산 재편성 (+1,000)', 'act', { act: 'refill' });
     put(r + 1, 0, '최근', 'b');
     S.recent.slice(0, 12).forEach((d, i) => put(r + 1, 1 + i, sfmt(d), 'num ' + (d > 0 ? 'pos' : d < 0 ? 'neg' : 'muted')));
     put(r + 2, 0, '규칙', 'b'); put(r + 2, 1, rules, 'muted');
@@ -583,6 +583,93 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
     commonFooter(13, '1덱 · 딜러는 원페어(4) 이상이어야 자격 · 콜 승리 1:1 · 앤티는 오른쪽 배당표');
   }
 
+  // ---------- hi-lo ----------
+  const hlShoe = Shoe(6, 0.75);
+  const hl = { phase: 'bet', cards: [], marks: [], mults: [], bet: 0, pot: 0, msg: '베팅액을 입력하고 [시작]을 누르세요. (Enter)', msgCls: 'muted' };
+  const hlCur = () => RV[hl.cards[hl.cards.length - 1].r];
+  function hlMult(dir, cv) {
+    const n = dir === 'up' ? 14 - cv : cv - 2;
+    return n <= 0 ? 0 : Math.floor(0.97 * 12 / n * 100) / 100;
+  }
+  function hlStart() {
+    if (hl.phase === 'play') return;
+    const bet = S.hlBet;
+    if (bet < MINBET) return hlMsg(`최소 베팅은 ${MINBET}입니다.`, 'neg');
+    if (bet > S.bal) return hlMsg('잔액보다 큰 금액은 베팅할 수 없습니다.', 'neg');
+    const shuffled = hlShoe.maybeShuffle();
+    S.bal -= bet; hl.bet = bet; hl.pot = bet;
+    hl.cards = [hlShoe.draw()]; hl.marks = ['']; hl.mults = [1]; hl.phase = 'play';
+    hl.msg = (shuffled ? '새 슈로 섞었습니다. ' : '') + '다음 카드가 높을지(↑) 낮을지(↓) 고르세요. 같은 숫자는 무승부로 계속 진행합니다.'; hl.msgCls = 'muted';
+    save(); render();
+  }
+  function hlMsg(m, cls) { hl.msg = m; hl.msgCls = cls; render(); }
+  function hlGuess(dir) {
+    if (hl.phase !== 'play') return;
+    const cv = hlCur(), m = hlMult(dir, cv);
+    if (!m) return;
+    const card = hlShoe.draw(), nv = RV[card.r];
+    hl.cards.push(card);
+    if (nv === cv) { hl.marks.push('='); hl.mults.push(hl.pot / hl.bet); hl.msg = `같은 숫자 — 무승부, 상금 ${fmt(Math.floor(hl.pot))} 유지`; hl.msgCls = 'muted'; return render(); }
+    if (dir === 'up' ? nv > cv : nv < cv) {
+      hl.pot *= m; hl.marks.push(dir === 'up' ? '▲' : '▼'); hl.mults.push(hl.pot / hl.bet);
+      hl.msg = `적중 ×${m.toFixed(2)} · 현재 상금 ${fmt(Math.floor(hl.pot))} — 계속하거나 정산(C)`; hl.msgCls = 'pos';
+    } else {
+      hl.marks.push('✕'); hl.mults.push(0); hl.phase = 'done'; hl.pot = 0;
+      hl.msg = `실패 · 손익 ${sfmt(-hl.bet)}  — Enter로 다음 판`; hl.msgCls = 'neg';
+      log('하이로우', hl.bet, `${hl.cards.length - 2}연속 후 실패`, -hl.bet);
+    }
+    save(); render();
+  }
+  function hlCash() {
+    if (hl.phase !== 'play') return;
+    const ret = Math.floor(hl.pot); S.bal += ret; hl.phase = 'done';
+    const delta = ret - hl.bet;
+    hl.msg = `정산 ${fmt(ret)} · 손익 ${sfmt(delta)}  — Enter로 다음 판`; hl.msgCls = delta > 0 ? 'pos' : 'muted';
+    log('하이로우', hl.bet, `정산 ×${(ret / hl.bet).toFixed(2)}`, delta);
+    save(); render();
+  }
+  function hlAdj(k) {
+    if (hl.phase === 'play') return;
+    const b = S.hlBet;
+    S.hlBet = k === 'half' ? Math.max(MINBET, Math.floor(b / 2)) : k === 'x2' ? b * 2 : k === 'max' ? S.bal : b + k;
+    S.hlBet = Math.min(Math.max(0, S.hlBet), Math.max(S.bal, MINBET));
+    save(); render();
+  }
+  function renderHL() {
+    put(0, 0, '월별 추이 분석', 'title');
+    put(1, 0, '단위: 천원 · 전월 대비 증감 추적 · 마케팅팀 요청 자료', 'muted');
+    put(3, 0, '구분', 'hd');
+    for (let i = 0; i < 12; i++) put(3, 1 + i, (i + 1) + '월', 'hd ctr');
+    put(4, 0, '실적', 'b'); put(5, 0, '증감', 'b'); put(6, 0, '배수', 'b');
+    const off = Math.max(0, hl.cards.length - 12);
+    hl.cards.slice(off).forEach((c, i) => {
+      const k = off + i, last = k === hl.cards.length - 1 && hl.phase === 'play';
+      put(4, 1 + i, cardText(c), 'card' + (isRed(c) ? ' red' : '') + (last ? ' hl b' : ''));
+      const mk = hl.marks[k];
+      if (mk) put(5, 1 + i, mk, 'ctr ' + (mk === '✕' ? 'neg' : mk === '=' ? 'muted' : 'pos'));
+      if (k > 0) put(6, 1 + i, hl.mults[k] ? '×' + hl.mults[k].toFixed(2) : '0', 'num ' + (hl.mults[k] ? '' : 'neg'), { f: k > 1 ? `=${LETTERS[i]}7*배당` : '=배당' });
+    });
+    const playing = hl.phase === 'play', lock = playing ? ' off' : '';
+    put(8, 0, '베팅액', 'b');
+    put(8, 1, playing ? fmt(hl.bet) : S.hlBet, 'num', playing ? {} : { input: 'hl' });
+    [['+10', 10], ['+50', 50], ['+100', 100], ['½', 'half'], ['×2', 'x2'], ['MAX', 'max']].forEach(([t, k], i) => put(8, 2 + i, t, 'act' + lock, { act: 'hl-adj:' + k }));
+    put(9, 0, '실행', 'b');
+    put(9, 1, '시작 ↵', 'act' + lock, { act: 'hl-start' });
+    const cv = playing ? hlCur() : 0, mu = playing ? hlMult('up', cv) : 0, md = playing ? hlMult('down', cv) : 0;
+    put(9, 2, '높음 ↑', 'act' + (mu ? '' : ' off'), { act: 'hl-up' });
+    put(9, 3, '낮음 ↓', 'act' + (md ? '' : ' off'), { act: 'hl-down' });
+    put(9, 4, '정산 C', 'act' + (playing && hl.cards.length > 1 ? '' : ' off'), { act: 'hl-cash' });
+    if (playing) {
+      put(10, 1, '배당', 'muted ctr');
+      put(10, 2, mu ? '×' + mu.toFixed(2) : '-', 'num muted'); put(10, 3, md ? '×' + md.toFixed(2) : '-', 'num muted');
+      put(11, 1, '확률', 'muted ctr');
+      put(11, 2, Math.round((14 - cv) / 13 * 100) + '%', 'num muted'); put(11, 3, Math.round((cv - 2) / 13 * 100) + '%', 'num muted');
+    }
+    put(12, 0, '현재 상금', 'b'); put(12, 1, playing ? fmt(Math.floor(hl.pot)) : '', 'num b');
+    put(13, 0, '메모', 'b'); put(13, 1, hl.msg, hl.msgCls);
+    commonFooter(15, '6덱 · A가 가장 높음 · 같은 숫자는 무승부 · 배당은 확률 기준(단계당 환원율 97%) · 언제든 정산');
+  }
+
   // ---------- log sheet ----------
   function renderLog() {
     ['일시', '시트', '베팅', '결과', '손익', '잔액'].forEach((h, i) => put(0, i, h, 'hd' + (i ? ' ctr' : '')));
@@ -632,7 +719,7 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
   }
 
   // ---------- tabs / render ----------
-  const TABS = [['decoy', '원본데이터'], ['bj', 'Q4 요약'], ['bac', '지역별'], ['pk', '거래처'], ['log', '로그']];
+  const TABS = [['decoy', '원본데이터'], ['bj', 'Q4 요약'], ['bac', '지역별'], ['pk', '거래처'], ['hl', '월별추이'], ['log', '로그']];
   let tab = 'bj', prevTab = 'bj';
   try { const t = localStorage.getItem(STORE + '.tab'); if (t && TABS.some(x => x[0] === t) && t !== 'decoy') tab = t; } catch (e) {}
   const tabsEl = document.getElementById('tabs');
@@ -654,7 +741,7 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
 
   function render() {
     blank();
-    if (tab === 'bj') renderBJ(); else if (tab === 'bac') renderBAC(); else if (tab === 'pk') renderPK(); else if (tab === 'log') renderLog(); else renderDecoy();
+    if (tab === 'bj') renderBJ(); else if (tab === 'bac') renderBAC(); else if (tab === 'pk') renderPK(); else if (tab === 'hl') renderHL(); else if (tab === 'log') renderLog(); else renderDecoy();
     paint();
     for (const b of tabsEl.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
     if (selTd) select(selTd); else select(tdAt(0, 0));
@@ -678,6 +765,11 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
       case 'pk-call': return pkCall();
       case 'pk-fold': return pkFold();
       case 'pk-adj': return pkAdj(isNaN(+x) ? x : +x);
+      case 'hl-start': return hlStart();
+      case 'hl-up': return hlGuess('up');
+      case 'hl-down': return hlGuess('down');
+      case 'hl-cash': return hlCash();
+      case 'hl-adj': return hlAdj(isNaN(+x) ? x : +x);
       case 'refill': S.bal += 1000; log('예산', 0, '재편성', 1000); save(); return render();
       case 'reset': S.bal = START; S.recent = []; save(); return render();
       case 'clearlog': S.hist = []; S.recent = []; save(); return render();
@@ -692,6 +784,9 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
     if (tab === 'bj') {
       const map = { enter: 'bj-deal', h: 'bj-hit', s: 'bj-stand', d: 'bj-double', p: 'bj-split' };
       if (map[key]) { e.preventDefault(); if (key === 'enter' && bj.phase === 'play') return; run(map[key]); }
+    } else if (tab === 'hl') {
+      const map = { enter: 'hl-start', arrowup: 'hl-up', arrowdown: 'hl-down', c: 'hl-cash' };
+      if (map[key]) { e.preventDefault(); if (key === 'enter' && hl.phase === 'play') return; run(map[key]); }
     } else if (tab === 'pk') {
       const map = { enter: 'pk-deal', c: 'pk-call', f: 'pk-fold' };
       if (map[key]) { e.preventDefault(); if (key === 'enter' && pk.phase === 'play') return; run(map[key]); }
@@ -701,7 +796,7 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
     }
   });
 
-  window.__sheetgames = { S, bj, bac, pk, run, setTab, eval5, best, qualifies };
+  window.__sheetgames = { S, bj, bac, pk, hl, run, setTab, eval5, best, qualifies };
   render();
 })();
 </script>

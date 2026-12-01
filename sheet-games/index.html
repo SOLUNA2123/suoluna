@@ -121,7 +121,7 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
   const START = 1000, MINBET = 10;
 
   // ---------- persistence ----------
-  const S = { bal: START, plain: false, hist: [], bead: [], bjBet: 50, bacBets: { p: 0, b: 0, t: 0, pp: 0, bp: 0 }, lastBac: null, recent: [] };
+  const S = { bal: START, plain: false, hist: [], bead: [], bjBet: 50, bacBets: { p: 0, b: 0, t: 0, pp: 0, bp: 0 }, lastBac: null, recent: [], pkBet: 20 };
   try { const raw = localStorage.getItem(STORE); if (raw) Object.assign(S, JSON.parse(raw)); } catch (e) {}
   function save() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} }
 
@@ -198,11 +198,11 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
   sheet.addEventListener('input', e => {
     const k = e.target.dataset.key; if (!k) return;
     const v = Math.max(0, Math.floor(Number(e.target.value.replace(/[^0-9]/g, '')) || 0));
-    if (k === 'bj') S.bjBet = v; else if (k.startsWith('bac-')) S.bacBets[k.slice(4)] = v;
+    if (k === 'bj') S.bjBet = v; else if (k === 'pk') S.pkBet = v; else if (k.startsWith('bac-')) S.bacBets[k.slice(4)] = v;
     save(); updateStatus();
   });
   sheet.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && e.target.dataset.key) { e.preventDefault(); e.target.blur(); run(tab === 'bj' ? 'bj-deal' : 'bac-deal'); }
+    if (e.key === 'Enter' && e.target.dataset.key) { e.preventDefault(); e.target.blur(); run(tab === 'bj' ? 'bj-deal' : tab === 'pk' ? 'pk-deal' : 'bac-deal'); }
   });
 
   // ---------- history ----------
@@ -446,11 +446,141 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
 
   function commonFooter(r, rules) {
     put(r, 0, '잔액', 'b'); put(r, 1, fmt(S.bal), 'num b', { f: '=SUM(로그!E:E)+1000' });
-    if (S.bal < MINBET && bj.phase !== 'play') put(r, 2, '예산 재편성 (+1,000)', 'act', { act: 'refill' });
+    if (S.bal < MINBET && bj.phase !== 'play' && pk.phase !== 'play') put(r, 2, '예산 재편성 (+1,000)', 'act', { act: 'refill' });
     put(r + 1, 0, '최근', 'b');
     S.recent.slice(0, 12).forEach((d, i) => put(r + 1, 1 + i, sfmt(d), 'num ' + (d > 0 ? 'pos' : d < 0 ? 'neg' : 'muted')));
     put(r + 2, 0, '규칙', 'b'); put(r + 2, 1, rules, 'muted');
     put(r + 3, 0, '단축키', 'b'); put(r + 3, 1, 'Esc: 원본데이터 시트로 전환/복귀 · V: 카드 표기 전환 (무늬 표시/숫자만)', 'muted');
+  }
+
+  // ---------- casino hold'em (dealer poker) ----------
+  const RV = { '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, J: 11, Q: 12, K: 13, A: 14 };
+  const RN = { 14: 'A', 13: 'K', 12: 'Q', 11: 'J' };
+  const rname = v => RN[v] || String(v);
+  const HNAME = ['하이카드', '원페어', '투페어', '트리플', '스트레이트', '플러시', '풀하우스', '포카드', '스트레이트 플러시'];
+  function eval5(cs) {
+    const r = cs.map(c => RV[c.r]).sort((a, b) => b - a);
+    const flush = cs.every(c => c.s === cs[0].s);
+    const cnt = {}; r.forEach(v => cnt[v] = (cnt[v] || 0) + 1);
+    const groups = Object.keys(cnt).map(Number).sort((a, b) => cnt[b] - cnt[a] || b - a);
+    let sHigh = 0;
+    if (groups.length === 5) { if (r[0] - r[4] === 4) sHigh = r[0]; else if (r.join() === '14,5,4,3,2') sHigh = 5; }
+    if (sHigh && flush) return [8, sHigh];
+    if (cnt[groups[0]] === 4) return [7, ...groups];
+    if (cnt[groups[0]] === 3 && cnt[groups[1]] === 2) return [6, ...groups];
+    if (flush) return [5, ...r];
+    if (sHigh) return [4, sHigh];
+    if (cnt[groups[0]] === 3) return [3, ...groups];
+    if (cnt[groups[0]] === 2 && cnt[groups[1]] === 2) return [2, ...groups];
+    if (cnt[groups[0]] === 2) return [1, ...groups];
+    return [0, ...r];
+  }
+  const cmp = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] || 0) - (b[i] || 0); if (d) return d; } return 0; };
+  function best(cards) {
+    let top = null, used = null; const n = cards.length;
+    for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) for (let c = b + 1; c < n; c++) for (let d = c + 1; d < n; d++) for (let e = d + 1; e < n; e++) {
+      const combo = [cards[a], cards[b], cards[c], cards[d], cards[e]], s = eval5(combo);
+      if (!top || cmp(s, top) > 0) { top = s; used = combo; }
+    }
+    return { s: top, used };
+  }
+  function handName(s) {
+    if (s[0] === 8 && s[1] === 14) return '로열 플러시';
+    const n = HNAME[s[0]];
+    if (s[0] === 1) return `${n} (${rname(s[1])})`;
+    if (s[0] === 2) return `${n} (${rname(s[1])}·${rname(s[2])})`;
+    if (s[0] === 3 || s[0] === 7) return `${n} (${rname(s[1])})`;
+    if (s[0] === 6) return `${n} (${rname(s[1])}/${rname(s[2])})`;
+    if (s[0] === 0) return `${n} (${rname(s[1])})`;
+    return n;
+  }
+  const PAY = [['로열 플러시', 100], ['스트레이트 플러시', 20], ['포카드', 10], ['풀하우스', 3], ['플러시', 2], ['스트레이트 이하', 1]];
+  const anteMult = s => s[0] === 8 ? (s[1] === 14 ? 100 : 20) : s[0] === 7 ? 10 : s[0] === 6 ? 3 : s[0] === 5 ? 2 : 1;
+  const qualifies = s => s[0] >= 2 || (s[0] === 1 && s[1] >= 4);
+
+  const pk = { phase: 'bet', p: [], d: [], board: [], shown: 0, ante: 0, msg: '앤티를 입력하고 [딜]을 누르세요. (Enter)', msgCls: 'muted', used: [], pRes: '', dRes: '' };
+  function pkDeal() {
+    if (pk.phase === 'play') return;
+    const a = S.pkBet;
+    if (a < MINBET) return pkMsg(`최소 앤티는 ${MINBET}입니다.`, 'neg');
+    if (a * 3 > S.bal) return pkMsg(`콜까지 하려면 앤티의 3배(${fmt(a * 3)})가 필요합니다.`, 'neg');
+    const sh = Shoe(1, 0);
+    S.bal -= a; pk.ante = a;
+    pk.p = [sh.draw(), sh.draw()]; pk.d = [sh.draw(), sh.draw()];
+    pk.board = [sh.draw(), sh.draw(), sh.draw(), sh.draw(), sh.draw()];
+    pk.shown = 3; pk.phase = 'play'; pk.used = []; pk.pRes = ''; pk.dRes = '';
+    pk.msg = `앤티 ${fmt(a)} · 콜(C)은 ${fmt(a * 2)} 추가 / 폴드(F)는 앤티 포기`; pk.msgCls = 'muted';
+    save(); render();
+  }
+  function pkMsg(m, cls) { pk.msg = m; pk.msgCls = cls; render(); }
+  function pkFold() {
+    if (pk.phase !== 'play') return;
+    pk.phase = 'done'; pk.shown = 5;
+    const pb = best([...pk.p, ...pk.board]), db = best([...pk.d, ...pk.board]);
+    pk.pRes = handName(pb.s); pk.dRes = handName(db.s); pk.used = [];
+    pk.msg = `폴드 · 손익 ${sfmt(-pk.ante)}  — Enter로 다음 판`; pk.msgCls = 'neg';
+    log('포커', pk.ante, '폴드', -pk.ante); render();
+  }
+  function pkCall() {
+    if (pk.phase !== 'play') return;
+    const a = pk.ante;
+    if (S.bal < a * 2) return pkMsg(`콜에 필요한 ${fmt(a * 2)}보다 잔액이 적습니다. 폴드(F)만 가능합니다.`, 'neg');
+    S.bal -= a * 2;
+    pk.shown = 5; pk.phase = 'done';
+    const pb = best([...pk.p, ...pk.board]), db = best([...pk.d, ...pk.board]);
+    pk.pRes = handName(pb.s); pk.dRes = handName(db.s);
+    const q = qualifies(db.s), c = cmp(pb.s, db.s), m = anteMult(pb.s);
+    let ret, res;
+    if (!q) { ret = a + a * m + a * 2; res = '딜러 미달'; pk.used = pb.used; }
+    else if (c > 0) { ret = a + a * m + a * 4; res = '승'; pk.used = pb.used; }
+    else if (c === 0) { ret = a * 3; res = '푸시'; pk.used = pb.used; }
+    else { ret = 0; res = '패'; pk.used = db.used; }
+    S.bal += ret;
+    const delta = ret - a * 3;
+    pk.msg = `${res}${!q ? ' (딜러 원페어 4 미만 → 앤티만 지급, 콜은 반환)' : ''}${m > 1 && ret > a * 3 ? ` · 앤티 ${m}:1` : ''} · 손익 ${sfmt(delta)}  — Enter로 다음 판`;
+    pk.msgCls = delta > 0 ? 'pos' : delta < 0 ? 'neg' : 'muted';
+    log('포커', a * 3, res, delta); render();
+  }
+  function pkAdj(k) {
+    if (pk.phase === 'play') return;
+    const b = S.pkBet, cap = Math.max(MINBET, Math.floor(S.bal / 3));
+    S.pkBet = k === 'half' ? Math.max(MINBET, Math.floor(b / 2)) : k === 'x2' ? b * 2 : k === 'max' ? cap : b + k;
+    S.pkBet = Math.min(Math.max(0, S.pkBet), cap);
+    save(); render();
+  }
+
+  function renderPK() {
+    put(0, 0, '거래처별 비용 검토', 'title');
+    put(1, 0, '단위: 천원 · 구매팀 제출본 · 공통 항목은 전 거래처 동일 적용', 'muted');
+    ['구분', '1', '2', '3', '4', '5', '족보', '', '판정'].forEach((h, i) => put(3, i, h, 'hd' + (i ? ' ctr' : '')));
+    const playing = pk.phase === 'play', done = pk.phase === 'done';
+    const mark = c => done && pk.used.includes(c) ? ' b hl' : '';
+    put(4, 0, 'D · 본사', 'b');
+    pk.d.forEach((c, i) => playing ? put(4, 1 + i, '#N/A', 'card err', { f: '=INDEX(원본데이터!B:B,MATCH("본사",원본데이터!A:A,0))' })
+      : put(4, 1 + i, cardText(c), 'card' + (isRed(c) ? ' red' : '') + mark(c)));
+    put(5, 0, '공통', 'b');
+    pk.board.forEach((c, i) => i < pk.shown ? put(5, 1 + i, cardText(c), 'card' + (isRed(c) ? ' red' : '') + mark(c)) : put(5, 1 + i, '…', 'card muted'));
+    put(6, 0, 'P · 지점1', 'b' + (playing ? ' hl' : ''));
+    pk.p.forEach((c, i) => put(6, 1 + i, cardText(c), 'card' + (isRed(c) ? ' red' : '') + (playing ? ' hl' : '') + mark(c)));
+    if (pk.p.length) {
+      const pName = playing ? handName(best([...pk.p, ...pk.board.slice(0, 3)]).s) : pk.pRes;
+      put(6, 6, pName, 'b' + (playing ? ' hl' : ''));
+      if (done) put(4, 6, pk.dRes, 'b');
+      if (done) { const won = /승|미달/.test(pk.msg), lost = /^패|^폴드/.test(pk.msg); put(6, 8, won ? '승' : lost ? '패' : '푸시', 'ctr ' + (won ? 'pos' : lost ? 'neg' : '')); }
+    }
+    const lock = playing ? ' off' : '';
+    put(8, 0, '앤티', 'b');
+    put(8, 1, playing ? fmt(pk.ante) : S.pkBet, 'num', playing ? {} : { input: 'pk' });
+    [['+10', 10], ['+50', 50], ['+100', 100], ['½', 'half'], ['×2', 'x2'], ['MAX', 'max']].forEach(([t, k], i) => put(8, 2 + i, t, 'act' + lock, { act: 'pk-adj:' + k }));
+    put(9, 0, '실행', 'b');
+    put(9, 1, '딜 ↵', 'act' + lock, { act: 'pk-deal' });
+    put(9, 2, '콜 C', 'act' + (playing ? '' : ' off'), { act: 'pk-call' });
+    put(9, 3, '폴드 F', 'act' + (playing ? '' : ' off'), { act: 'pk-fold' });
+    put(9, 4, playing ? `콜 금액 ${fmt(pk.ante * 2)}` : '', 'muted');
+    put(11, 0, '메모', 'b'); put(11, 1, pk.msg, pk.msgCls);
+    put(3, 10, '앤티 배당', 'hd'); put(3, 11, '', 'hd'); put(3, 12, '', 'hd');
+    PAY.forEach(([n, m], i) => { put(4 + i, 10, n); put(4 + i, 12, m + ':1', 'num'); });
+    commonFooter(13, '1덱 · 딜러는 원페어(4) 이상이어야 자격 · 콜 승리 1:1 · 앤티는 오른쪽 배당표');
   }
 
   // ---------- log sheet ----------
@@ -502,7 +632,7 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
   }
 
   // ---------- tabs / render ----------
-  const TABS = [['decoy', '원본데이터'], ['bj', 'Q4 요약'], ['bac', '지역별'], ['log', '로그']];
+  const TABS = [['decoy', '원본데이터'], ['bj', 'Q4 요약'], ['bac', '지역별'], ['pk', '거래처'], ['log', '로그']];
   let tab = 'bj', prevTab = 'bj';
   try { const t = localStorage.getItem(STORE + '.tab'); if (t && TABS.some(x => x[0] === t) && t !== 'decoy') tab = t; } catch (e) {}
   const tabsEl = document.getElementById('tabs');
@@ -524,7 +654,7 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
 
   function render() {
     blank();
-    if (tab === 'bj') renderBJ(); else if (tab === 'bac') renderBAC(); else if (tab === 'log') renderLog(); else renderDecoy();
+    if (tab === 'bj') renderBJ(); else if (tab === 'bac') renderBAC(); else if (tab === 'pk') renderPK(); else if (tab === 'log') renderLog(); else renderDecoy();
     paint();
     for (const b of tabsEl.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
     if (selTd) select(selTd); else select(tdAt(0, 0));
@@ -544,6 +674,10 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
       case 'bac-add': return bacAdd(x, +y);
       case 'bac-repeat': if (S.lastBac) { S.bacBets = { ...S.lastBac }; save(); } return render();
       case 'bac-clear': for (const q in S.bacBets) S.bacBets[q] = 0; save(); return render();
+      case 'pk-deal': return pkDeal();
+      case 'pk-call': return pkCall();
+      case 'pk-fold': return pkFold();
+      case 'pk-adj': return pkAdj(isNaN(+x) ? x : +x);
       case 'refill': S.bal += 1000; log('예산', 0, '재편성', 1000); save(); return render();
       case 'reset': S.bal = START; S.recent = []; save(); return render();
       case 'clearlog': S.hist = []; S.recent = []; save(); return render();
@@ -558,13 +692,16 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
     if (tab === 'bj') {
       const map = { enter: 'bj-deal', h: 'bj-hit', s: 'bj-stand', d: 'bj-double', p: 'bj-split' };
       if (map[key]) { e.preventDefault(); if (key === 'enter' && bj.phase === 'play') return; run(map[key]); }
+    } else if (tab === 'pk') {
+      const map = { enter: 'pk-deal', c: 'pk-call', f: 'pk-fold' };
+      if (map[key]) { e.preventDefault(); if (key === 'enter' && pk.phase === 'play') return; run(map[key]); }
     } else if (tab === 'bac') {
       if (key === 'enter') { e.preventDefault(); run('bac-deal'); }
       else if (key === 'r') run('bac-repeat');
     }
   });
 
-  window.__sheetgames = { S, bj, bac, run, setTab };
+  window.__sheetgames = { S, bj, bac, pk, run, setTab, eval5, best, qualifies };
   render();
 })();
 </script>

@@ -76,6 +76,28 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
 .sheet td.inp { padding: 0; }
 .sheet td.inp input { width: 100%; height: 19px; border: 0; padding: 0 5px; box-sizing: border-box; font: inherit; text-align: right; background: #fffef4; color: var(--fg); }
 .sheet td.inp input:focus { outline: 2px solid var(--sel); outline-offset: -2px; }
+.sheet td.msU { background: #eef1ec; cursor: pointer; }
+.sheet td.msU:hover { background: #e2e8e0; }
+.sheet td.msO { background: #fff; cursor: default; }
+.sheet td.msF { color: var(--neg); font-weight: 700; }
+.sheet td.msX { background: #f7dcdc; }
+.sheet td.n1 { color: #1f5fa8; } .sheet td.n2 { color: #1d6b3a; } .sheet td.n3 { color: #b3261e; } .sheet td.n4 { color: #3b2a8a; }
+.sheet td.n5 { color: #7a2a12; } .sheet td.n6 { color: #12707a; } .sheet td.n7 { color: #222; } .sheet td.n8 { color: #777; }
+.sheet td.sdc { font-size: 14px; }
+.sheet td.sdU { color: var(--link); }
+.sheet td.sdBad { background: #fbe3e1; color: var(--neg); }
+.sheet td.bl { border-left: 2px solid #8a908a; } .sheet td.bt { border-top: 2px solid #8a908a; }
+.sheet td.br { border-right: 2px solid #8a908a; } .sheet td.bb { border-bottom: 2px solid #8a908a; }
+.sheet td.bar { background-image: linear-gradient(90deg, #cfe3d9 var(--w), transparent var(--w)); }
+.sheet td.note { position: relative; }
+.sheet td.note::after { content: ""; position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 6px 6px 0; border-color: transparent #d04a3a transparent transparent; }
+.menu span.has { cursor: pointer; }
+.dropdown { position: fixed; z-index: 20; background: #fff; border: 1px solid var(--chrome-line); border-radius: 6px; box-shadow: 0 6px 20px rgba(30, 40, 35, .14); padding: 4px 0; min-width: 260px; font-size: 13px; }
+.dropdown button { display: flex; gap: 10px; width: 100%; border: 0; background: none; font: inherit; color: var(--fg); padding: 6px 14px; text-align: left; cursor: pointer; }
+.dropdown button:hover, .dropdown button:focus-visible { background: var(--hdr); outline: none; }
+.dropdown .chk { width: 14px; color: var(--accent); }
+.dropdown .kb { margin-left: auto; color: var(--muted); }
+.dropdown hr { border: 0; border-top: 1px solid var(--chrome-line); margin: 4px 0; }
 .tabs { display: flex; align-items: stretch; gap: 0; background: var(--chrome); border: 1px solid var(--chrome-line); border-top: 0; overflow-x: auto; }
 .tabs button { font: inherit; font-size: 12.5px; border: 0; border-right: 1px solid var(--chrome-line); background: transparent; padding: 5px 14px; cursor: pointer; color: #444; white-space: nowrap; }
 .tabs button[aria-selected="true"] { background: #fff; color: var(--accent); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
@@ -93,7 +115,8 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
     <span class="docname" id="docname">Q4_매출분석.xlsx</span>
     <span class="saved">모든 변경사항이 저장됨</span>
   </div>
-  <div class="menu" aria-hidden="true"><span>파일</span><span>편집</span><span>보기</span><span>삽입</span><span>서식</span><span>데이터</span><span>도구</span><span>도움말</span></div>
+  <div class="menu" id="menu"><span>파일</span><span>편집</span><span class="has" data-menu="view">보기</span><span>삽입</span><span>서식</span><span>데이터</span><span>도구</span><span class="has" data-menu="help">도움말</span></div>
+  <div class="dropdown" id="dropdown" hidden></div>
   <div class="toolbar" aria-hidden="true">
     <span class="tb">↶</span><span class="tb">↷</span><span class="tb">🖶</span><span class="sep"></span>
     <span class="tb">100%</span><span class="sep"></span>
@@ -167,6 +190,7 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
       const wasSel = td.classList.contains('sel');
       td.className = (m ? m.cls : '') + (wasSel ? ' sel' : '');
       delete td.dataset.act; delete td.dataset.f;
+      td.style.cssText = (m && m.style) || ''; td.title = (m && m.note) || '';
       if (!m) { td.textContent = ''; continue; }
       if (m.f) td.dataset.f = m.f;
       if (m.act) td.dataset.act = m.act;
@@ -191,9 +215,18 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
   }
   sheet.addEventListener('click', e => {
     const td = e.target.closest('td'); if (!td) return;
-    select(td);
     const act = td.dataset.act;
+    if (!(act && act.startsWith('sd-num'))) select(td);
     if (act && !td.classList.contains('off')) { run(act); }
+  });
+  sheet.addEventListener('contextmenu', e => {
+    const td = e.target.closest('td'); if (!td || tab !== 'ms') return;
+    e.preventDefault(); select(td);
+    const a = td.dataset.act; if (a && a.startsWith('ms:')) msFlag(+a.slice(3));
+  });
+  sheet.addEventListener('dblclick', e => {
+    const td = e.target.closest('td'); if (!td || tab !== 'ms') return;
+    const a = td.dataset.act; if (a && a.startsWith('ms:')) msChord(+a.slice(3));
   });
   sheet.addEventListener('input', e => {
     const k = e.target.dataset.key; if (!k) return;
@@ -670,6 +703,188 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
     commonFooter(15, '6덱 · A가 가장 높음 · 같은 숫자는 무승부 · 배당은 확률 기준(단계당 환원율 97%) · 언제든 정산');
   }
 
+  // ---------- minesweeper (재고현황) ----------
+  const MS_SIZES = { easy: [9, 9, 10], normal: [16, 12, 30] };
+  const ms = { size: 'normal', phase: 'ready', rows: 16, cols: 12, n: 30, mine: [], open: [], flag: [], t0: 0, t1: 0, boom: -1 };
+  function msReset() {
+    const [R, C, N] = MS_SIZES[ms.size];
+    Object.assign(ms, { rows: R, cols: C, n: N, phase: 'ready', mine: Array(R * C).fill(0), open: Array(R * C).fill(0), flag: Array(R * C).fill(0), t0: 0, t1: 0, boom: -1 });
+  }
+  msReset();
+  function msNew(size) { if (size) ms.size = size; msReset(); render(); }
+  setInterval(() => { if (tab === 'ms' && ms.phase === 'play') render(); }, 1000);
+  const msNb = i => { const r = Math.floor(i / ms.cols), c = i % ms.cols, out = [];
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { if (!dr && !dc) continue; const rr = r + dr, cc = c + dc;
+      if (rr >= 0 && rr < ms.rows && cc >= 0 && cc < ms.cols) out.push(rr * ms.cols + cc); } return out; };
+  const msCount = i => msNb(i).reduce((a, j) => a + ms.mine[j], 0);
+  function msPlace(safe) {
+    const ban = new Set([safe, ...msNb(safe)]), cells = [];
+    for (let i = 0; i < ms.rows * ms.cols; i++) if (!ban.has(i)) cells.push(i);
+    for (let k = 0; k < ms.n; k++) { const j = k + rnd(cells.length - k); [cells[k], cells[j]] = [cells[j], cells[k]]; ms.mine[cells[k]] = 1; }
+  }
+  function msReveal(i) {
+    if (ms.phase === 'won' || ms.phase === 'lost' || ms.flag[i] || ms.open[i]) return;
+    if (ms.phase === 'ready') { msPlace(i); ms.phase = 'play'; ms.t0 = Date.now(); }
+    if (ms.mine[i]) { ms.boom = i; ms.phase = 'lost'; ms.t1 = Date.now(); return render(); }
+    const stack = [i];
+    while (stack.length) { const j = stack.pop(); if (ms.open[j] || ms.flag[j]) continue; ms.open[j] = 1; if (!msCount(j)) stack.push(...msNb(j).filter(k => !ms.open[k])); }
+    msCheck(); render();
+  }
+  function msChord(i) {
+    if (ms.phase !== 'play' || !ms.open[i]) return;
+    const nb = msNb(i), f = nb.reduce((a, j) => a + ms.flag[j], 0);
+    if (f !== msCount(i)) return;
+    for (const j of nb) if (!ms.open[j] && !ms.flag[j]) { if (ms.mine[j]) { ms.boom = j; ms.phase = 'lost'; ms.t1 = Date.now(); return render(); } msReveal(j); }
+    render();
+  }
+  function msCheck() {
+    const opened = ms.open.reduce((a, b) => a + b, 0);
+    if (opened === ms.rows * ms.cols - ms.n) {
+      ms.phase = 'won'; ms.t1 = Date.now();
+      const sec = Math.round((ms.t1 - ms.t0) / 1000), k = 'ms_' + ms.size;
+      S.best = S.best || {}; if (!S.best[k] || sec < S.best[k]) S.best[k] = sec; save();
+    }
+  }
+  function msFlag(i) { if (ms.phase !== 'play' || ms.open[i]) return; ms.flag[i] ^= 1; render(); }
+  function renderMS() {
+    const elapsed = ms.t0 ? Math.round(((ms.t1 || Date.now()) - ms.t0) / 1000) : 0;
+    const flags = ms.flag.reduce((a, b) => a + b, 0), best = (S.best || {})['ms_' + ms.size];
+    put(0, 0, '재고 현황 점검', 'title');
+    put(1, 0, `미확인 ${ms.n - flags}건 · 경과 ${elapsed}초 · 최단 기록 ${best ? best + '초' : '-'}`, ms.phase === 'won' ? 'pos' : ms.phase === 'lost' ? 'neg' : 'muted');
+    put(3, 0, '창고', 'hd');
+    for (let c = 0; c < ms.cols; c++) put(3, 1 + c, 'L' + String(c + 1).padStart(2, '0'), 'hd ctr');
+    for (let r = 0; r < ms.rows; r++) {
+      put(4 + r, 0, 'R-' + String(r + 1).padStart(2, '0'), 'muted');
+      for (let c = 0; c < ms.cols; c++) {
+        const i = r * ms.cols + c, act = { act: 'ms:' + i };
+        const over = ms.phase === 'lost' || ms.phase === 'won';
+        if (ms.open[i]) { const n = msCount(i); put(4 + r, 1 + c, n || '', 'ctr msO n' + n, act); }
+        else if (over && ms.mine[i]) put(4 + r, 1 + c, i === ms.boom ? '#REF!' : '#N/A', 'ctr err msU' + (i === ms.boom ? ' msX' : ''), act);
+        else if (ms.flag[i]) put(4 + r, 1 + c, over && !ms.mine[i] ? '✕' : '!', 'ctr msU msF', act);
+        else put(4 + r, 1 + c, '', 'msU', act);
+      }
+    }
+    const r = 5 + ms.rows;
+    put(r, 0, '실행', 'b');
+    put(r, 1, '새로 시작', 'act', { act: 'ms-new' });
+    put(r, 2, '9×9', 'act' + (ms.size === 'easy' ? ' off' : ''), { act: 'ms-new:easy' });
+    put(r, 3, '16×12', 'act' + (ms.size === 'normal' ? ' off' : ''), { act: 'ms-new:normal' });
+    put(r + 1, 0, '메모', 'b');
+    put(r + 1, 1, ms.phase === 'won' ? `점검 완료 · ${elapsed}초` : ms.phase === 'lost' ? '#REF! 항목 발견 · [새로 시작]으로 다시' : '클릭: 열기 · 우클릭: 표시(!) · 숫자 칸 더블클릭: 주변 한 번에 열기',
+      ms.phase === 'won' ? 'pos' : ms.phase === 'lost' ? 'neg' : 'muted');
+  }
+
+  // ---------- 2048 (증감분석) ----------
+  const g2 = S.g2 && S.g2.b ? S.g2 : (S.g2 = { b: Array(16).fill(0), score: 0, best: 0, over: false, won: false });
+  function g2Spawn() { const e = []; g2.b.forEach((v, i) => !v && e.push(i)); if (e.length) g2.b[e[rnd(e.length)]] = rnd(10) ? 2 : 4; }
+  if (!g2.b.some(v => v)) { g2Spawn(); g2Spawn(); }
+  function g2New() { g2.b = Array(16).fill(0); g2.score = 0; g2.over = false; g2.won = false; g2Spawn(); g2Spawn(); save(); render(); }
+  function g2Line(line) {
+    const v = line.filter(x => x), out = []; let gain = 0;
+    for (let i = 0; i < v.length; i++) { if (v[i] === v[i + 1]) { out.push(v[i] * 2); gain += v[i] * 2; i++; } else out.push(v[i]); }
+    while (out.length < 4) out.push(0); return [out, gain];
+  }
+  function g2Move(dir) {
+    if (g2.over) return;
+    const idx = (k, j) => dir === 'left' ? k * 4 + j : dir === 'right' ? k * 4 + 3 - j : dir === 'up' ? j * 4 + k : (3 - j) * 4 + k;
+    let moved = false;
+    for (let k = 0; k < 4; k++) {
+      const line = [0, 1, 2, 3].map(j => g2.b[idx(k, j)]), [out, gain] = g2Line(line);
+      out.forEach((v, j) => { if (g2.b[idx(k, j)] !== v) moved = true; g2.b[idx(k, j)] = v; });
+      g2.score += gain;
+    }
+    if (!moved) return;
+    g2Spawn();
+    if (g2.b.some(v => v >= 2048)) g2.won = true;
+    g2.best = Math.max(g2.best, g2.score);
+    const canMove = g2.b.some((v, i) => !v || (i % 4 < 3 && v === g2.b[i + 1]) || (i < 12 && v === g2.b[i + 4]));
+    if (!canMove) g2.over = true;
+    save(); render();
+  }
+  function renderG2() {
+    put(0, 0, '분기별 증감 분석', 'title');
+    put(1, 0, '단위: 백만원 · 색상: 조건부 서식(값 클수록 진하게) · 재무팀 검토용', 'muted');
+    put(3, 0, '구분', 'hd'); ['Q1', 'Q2', 'Q3', 'Q4'].forEach((q, i) => put(3, 1 + i, q, 'hd ctr'));
+    ['매출', '원가', '판관비', '영업이익'].forEach((n, r) => {
+      put(4 + r, 0, n, 'b');
+      for (let c = 0; c < 4; c++) {
+        const v = g2.b[r * 4 + c], l = v ? Math.log2(v) : 0;
+        put(4 + r, 1 + c, v ? fmt(v) : '', 'num b', v ? { style: `background:hsl(155,${Math.min(20 + l * 4, 55)}%,${Math.max(96 - l * 6, 30)}%);color:${l >= 8 ? '#fff' : 'var(--fg)'}`, f: `=${LETTERS[c]}${5 + r}*2` } : {});
+      }
+    });
+    put(4, 6, '점수', 'b'); put(4, 7, fmt(g2.score), 'num b');
+    put(5, 6, '최고', 'b'); put(5, 7, fmt(g2.best), 'num');
+    put(9, 0, '실행', 'b'); put(9, 1, '새로 시작', 'act', { act: 'g2-new' });
+    put(10, 0, '메모', 'b');
+    put(10, 1, g2.over ? `더 이상 움직일 수 없습니다 · 점수 ${fmt(g2.score)} · [새로 시작]` : g2.won ? '2,048 달성! 계속 진행할 수 있습니다.' : '방향키(또는 W A S D)로 같은 숫자를 합치세요.', g2.over ? 'neg' : g2.won ? 'pos' : 'muted');
+  }
+
+  // ---------- sudoku (배분표) ----------
+  function sdSolve(g, limit) {
+    let count = 0;
+    const ok = (i, v) => { const r = Math.floor(i / 9), c = i % 9, br = r - r % 3, bc = c - c % 3;
+      for (let k = 0; k < 9; k++) { if (g[r * 9 + k] === v || g[k * 9 + c] === v || g[(br + Math.floor(k / 3)) * 9 + bc + k % 3] === v) return false; } return true; };
+    const rec = () => {
+      const i = g.indexOf(0); if (i < 0) { count++; return count >= limit; }
+      const vals = [1, 2, 3, 4, 5, 6, 7, 8, 9]; if (limit === 1) for (let k = 8; k > 0; k--) { const j = rnd(k + 1); [vals[k], vals[j]] = [vals[j], vals[k]]; }
+      for (const v of vals) if (ok(i, v)) { g[i] = v; if (rec()) return true; g[i] = 0; }
+      return false;
+    };
+    rec(); return count;
+  }
+  function sdNew(level, quiet) {
+    const sol = Array(81).fill(0); sdSolve(sol, 1);
+    const puz = sol.slice(), order = [...Array(81).keys()];
+    for (let k = 80; k > 0; k--) { const j = rnd(k + 1); [order[k], order[j]] = [order[j], order[k]]; }
+    const target = { easy: 38, normal: 46, hard: 53 }[level] || 46;
+    let removed = 0;
+    for (const i of order) { if (removed >= target) break; const keep = puz[i]; puz[i] = 0; if (sdSolve(puz.slice(), 2) !== 1) puz[i] = keep; else removed++; }
+    S.sd = { level, sol, puz, cur: puz.slice(), t0: Date.now(), done: false, sec: 0 };
+    save(); if (!quiet) render();
+  }
+  function sdCellAt(td) { if (!td) return -1; const r = +td.dataset.r - 4, c = +td.dataset.c - 1; return r >= 0 && r < 9 && c >= 0 && c < 9 ? r * 9 + c : -1; }
+  function sdInput(v) {
+    const sd = S.sd, i = sdCellAt(selTd); if (!sd || sd.done || i < 0 || sd.puz[i]) return;
+    sd.cur[i] = v;
+    if (sd.cur.every((x, k) => x === sd.sol[k])) {
+      sd.done = true; sd.sec = Math.round((Date.now() - sd.t0) / 1000);
+      S.best = S.best || {}; const k = 'sd_' + sd.level; if (!S.best[k] || sd.sec < S.best[k]) S.best[k] = sd.sec;
+    }
+    save(); render();
+  }
+  function sdConflict(g, i) {
+    const v = g[i]; if (!v) return false; const r = Math.floor(i / 9), c = i % 9, br = r - r % 3, bc = c - c % 3;
+    for (let k = 0; k < 9; k++) { const a = r * 9 + k, b = k * 9 + c, d = (br + Math.floor(k / 3)) * 9 + bc + k % 3;
+      if ((a !== i && g[a] === v) || (b !== i && g[b] === v) || (d !== i && g[d] === v)) return true; }
+    return false;
+  }
+  function renderSD() {
+    if (!S.sd) sdNew('normal', true);
+    const sd = S.sd, best = (S.best || {})['sd_' + sd.level];
+    const LV = { easy: '쉬움', normal: '보통', hard: '어려움' };
+    put(0, 0, '인원 배분표', 'title');
+    put(1, 0, `각 팀·분기·권역에 1~9 등급을 한 번씩 배정 · 난이도 ${LV[sd.level]} · 최단 ${best ? Math.floor(best / 60) + '분 ' + best % 60 + '초' : '-'}`, 'muted');
+    put(3, 0, '팀', 'hd'); for (let c = 0; c < 9; c++) put(3, 1 + c, 'P' + (c + 1), 'hd ctr');
+    for (let r = 0; r < 9; r++) {
+      put(4 + r, 0, String.fromCharCode(65 + r) + '팀', 'b');
+      for (let c = 0; c < 9; c++) {
+        const i = r * 9 + c, v = sd.cur[i], given = !!sd.puz[i];
+        let cls = 'ctr sdc' + (c % 3 === 0 ? ' bl' : '') + (r % 3 === 0 ? ' bt' : '') + (c === 8 ? ' br' : '') + (r === 8 ? ' bb' : '');
+        cls += given ? ' b' : ' sdU';
+        if (!given && v && sdConflict(sd.cur, i)) cls += ' sdBad';
+        put(4 + r, 1 + c, v || '', cls, given ? { f: String(v) } : { f: v ? `=${v}` : '' });
+      }
+    }
+    put(14, 0, '입력', 'b');
+    for (let n = 1; n <= 9; n++) put(14, n, n, 'act', { act: 'sd-num:' + n });
+    put(14, 10, '지움', 'act', { act: 'sd-num:0' });
+    put(15, 0, '새 표', 'b');
+    put(15, 1, '쉬움', 'act', { act: 'sd-new:easy' }); put(15, 2, '보통', 'act', { act: 'sd-new:normal' }); put(15, 3, '어려움', 'act', { act: 'sd-new:hard' });
+    const filled = sd.cur.filter(x => x).length;
+    put(16, 0, '메모', 'b');
+    put(16, 1, sd.done ? `배분 완료 · ${Math.floor(sd.sec / 60)}분 ${sd.sec % 60}초` : `${filled}/81 입력 · 칸을 선택하고 숫자 키 입력, Backspace로 지우기, 방향키로 이동 · 충돌 칸은 빨간색`, sd.done ? 'pos' : 'muted');
+  }
+
   // ---------- log sheet ----------
   function renderLog() {
     ['일시', '시트', '베팅', '결과', '손익', '잔액'].forEach((h, i) => put(0, i, h, 'hd' + (i ? ' ctr' : '')));
@@ -705,8 +920,11 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
       const gr = (q / prev - 1) * 100;
       put(r, 6, (gr >= 0 ? '' : '') + gr.toFixed(1) + '%', 'num ' + (gr < 0 ? 'neg' : ''), { f: `=E${r + 1}/F${r + 1}-1` });
       put(r, 7, fmt(goal), 'num');
-      put(r, 8, (q / goal * 100).toFixed(1) + '%', 'num', { f: `=E${r + 1}/H${r + 1}` });
+      const ach = q / goal * 100;
+      put(r, 8, ach.toFixed(1) + '%', 'num bar', { f: `=E${r + 1}/H${r + 1}`, style: `--w:${Math.max(0, Math.min(100, (ach - 85) / 25 * 100)).toFixed(0)}%` });
       put(r, 9, owners[i % 10] + '○○', 'ctr');
+      if (i === 3) Object.assign(model[r][3], { cls: model[r][3].cls + ' note', note: '박○○: 12월 추정치 4주차 반영 전입니다. 1/5 재확인 예정.' });
+      if (i === 8) Object.assign(model[r][6], { cls: model[r][6].cls + ' note', note: '정○○: 세종 신규 거래처 이관분 제외 기준.' });
       tot[0] += m[0]; tot[1] += m[1]; tot[2] += m[2]; tot[3] += q; tot[4] += prev; tot[5] += goal;
     });
     decoySum = tot[3];
@@ -716,10 +934,23 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
     put(r, 6, ((tot[3] / tot[4] - 1) * 100).toFixed(1) + '%', 'hd num'); put(r, 7, fmt(tot[5]), 'hd num');
     put(r, 8, (tot[3] / tot[5] * 100).toFixed(1) + '%', 'hd num'); put(r, 9, '', 'hd');
     put(r + 2, 0, '※ 12월은 1~4주 실적 기준 추정치. 확정치는 1/5 업데이트 예정.', 'muted');
+    const r2 = r + 4;
+    put(r2, 0, '채널별 매출 구성', 'b');
+    ['채널', '10월', '11월', '12월(E)', '분기합계', '비중', '전년동기', 'YoY'].forEach((h, i) => put(r2 + 1, i, h, 'hd' + (i ? ' ctr' : '')));
+    const CH = [['오프라인 직영', 0.38], ['온라인몰', 0.27], ['B2B 납품', 0.21], ['대리점', 0.09], ['해외', 0.05]];
+    CH.forEach(([n, w], k) => {
+      const rr = r2 + 2 + k, m3 = [0, 1, 2].map(j => Math.floor(tot[j] * w * (0.96 + seeded(50 + k * 3 + j) * 0.08)));
+      const qq = m3[0] + m3[1] + m3[2], ly = Math.floor(qq * (0.86 + seeded(80 + k) * 0.22)), yoy = (qq / ly - 1) * 100;
+      put(rr, 0, n); m3.forEach((v, j) => put(rr, 1 + j, fmt(v), 'num'));
+      put(rr, 4, fmt(qq), 'num b', { f: `=SUM(B${rr + 1}:D${rr + 1})` });
+      put(rr, 5, (qq / tot[3] * 100).toFixed(1) + '%', 'num bar', { style: `--w:${Math.min(100, qq / tot[3] * 250).toFixed(0)}%`, f: `=E${rr + 1}/$E$${r + 1}` });
+      put(rr, 6, fmt(ly), 'num');
+      put(rr, 7, yoy.toFixed(1) + '%', 'num ' + (yoy < 0 ? 'neg' : 'pos'), { f: `=E${rr + 1}/G${rr + 1}-1` });
+    });
   }
 
   // ---------- tabs / render ----------
-  const TABS = [['decoy', '원본데이터'], ['bj', 'Q4 요약'], ['bac', '지역별'], ['pk', '거래처'], ['hl', '월별추이'], ['log', '로그']];
+  const TABS = [['decoy', '원본데이터'], ['bj', 'Q4 요약'], ['bac', '지역별'], ['pk', '거래처'], ['hl', '월별추이'], ['ms', '재고현황'], ['g2', '증감분석'], ['sd', '배분표'], ['log', '로그']];
   let tab = 'bj', prevTab = 'bj';
   try { const t = localStorage.getItem(STORE + '.tab'); if (t && TABS.some(x => x[0] === t) && t !== 'decoy') tab = t; } catch (e) {}
   const tabsEl = document.getElementById('tabs');
@@ -741,7 +972,7 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
 
   function render() {
     blank();
-    if (tab === 'bj') renderBJ(); else if (tab === 'bac') renderBAC(); else if (tab === 'pk') renderPK(); else if (tab === 'hl') renderHL(); else if (tab === 'log') renderLog(); else renderDecoy();
+    if (tab === 'bj') renderBJ(); else if (tab === 'bac') renderBAC(); else if (tab === 'pk') renderPK(); else if (tab === 'hl') renderHL(); else if (tab === 'ms') renderMS(); else if (tab === 'g2') renderG2(); else if (tab === 'sd') renderSD(); else if (tab === 'log') renderLog(); else renderDecoy();
     paint();
     for (const b of tabsEl.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
     if (selTd) select(selTd); else select(tdAt(0, 0));
@@ -770,6 +1001,11 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
       case 'hl-down': return hlGuess('down');
       case 'hl-cash': return hlCash();
       case 'hl-adj': return hlAdj(isNaN(+x) ? x : +x);
+      case 'ms': return msReveal(+x);
+      case 'ms-new': return msNew(x);
+      case 'g2-new': return g2New();
+      case 'sd-num': return sdInput(+x);
+      case 'sd-new': return sdNew(x);
       case 'refill': S.bal += 1000; log('예산', 0, '재편성', 1000); save(); return render();
       case 'reset': S.bal = START; S.recent = []; save(); return render();
       case 'clearlog': S.hist = []; S.recent = []; save(); return render();
@@ -777,9 +1013,24 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
   }
 
   document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !dd.hidden) { closeMenu(); return; }
     if (e.key === 'Escape') { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); setTab(tab === 'decoy' ? prevTab : 'decoy'); return; }
     if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
     const key = e.key.toLowerCase();
+    if (tab === 'g2') {
+      const dir = { arrowleft: 'left', arrowright: 'right', arrowup: 'up', arrowdown: 'down', a: 'left', d: 'right', w: 'up', s: 'down' }[key];
+      if (dir) { e.preventDefault(); g2Move(dir); }
+      return;
+    }
+    if (tab === 'sd' && /^[0-9]$/.test(key)) { e.preventDefault(); return sdInput(+key); }
+    if (tab === 'sd' && (key === 'backspace' || key === 'delete')) { e.preventDefault(); return sdInput(0); }
+    if (key.startsWith('arrow') && tab !== 'hl' && selTd) {
+      e.preventDefault();
+      let r = +selTd.dataset.r, c = +selTd.dataset.c;
+      if (key === 'arrowup') r = Math.max(0, r - 1); else if (key === 'arrowdown') r = Math.min(ROWS - 1, r + 1);
+      else if (key === 'arrowleft') c = Math.max(0, c - 1); else c = Math.min(COLS - 1, c + 1);
+      const td = tdAt(r, c); select(td); td.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return;
+    }
     if (key === 'v') { S.plain = !S.plain; save(); return render(); }
     if (tab === 'bj') {
       const map = { enter: 'bj-deal', h: 'bj-hit', s: 'bj-stand', d: 'bj-double', p: 'bj-split' };
@@ -796,7 +1047,48 @@ table.sheet { border-collapse: collapse; table-layout: fixed; font-family: var(-
     }
   });
 
-  window.__sheetgames = { S, bj, bac, pk, hl, run, setTab, eval5, best, qualifies };
+  // ---------- menus ----------
+  const dd = document.getElementById('dropdown');
+  const MENUS = {
+    view: () => [
+      [S.autoHide ? '✓' : '', '창 전환 시 원본데이터로 자동 전환', '', 'autohide'],
+      [S.plain ? '✓' : '', '카드 무늬 숨기기', 'V', 'plain'],
+      null,
+      ['', '원본데이터 시트로 전환', 'Esc', 'boss'],
+    ],
+    help: () => [
+      ['', 'Esc: 원본데이터 시트 전환/복귀', '', ''],
+      ['', '블랙잭: Enter 딜 · H 히트 · S 스탠드 · D 더블 · P 스플릿', '', ''],
+      ['', '바카라: Enter 딜 · R 직전 베팅 반복', '', ''],
+      ['', '포커: Enter 딜 · C 콜 · F 폴드', '', ''],
+      ['', '하이로우: Enter 시작 · ↑ 높음 · ↓ 낮음 · C 정산', '', ''],
+      ['', '재고현황: 클릭 열기 · 우클릭 표시 · 숫자 더블클릭', '', ''],
+      ['', '증감분석: 방향키 또는 W A S D', '', ''],
+      ['', '배분표: 숫자 키 입력 · Backspace 지우기', '', ''],
+    ],
+  };
+  function closeMenu() { dd.hidden = true; }
+  document.getElementById('menu').addEventListener('click', e => {
+    const m = e.target.closest('[data-menu]'); if (!m) return closeMenu();
+    if (!dd.hidden && dd.dataset.for === m.dataset.menu) return closeMenu();
+    dd.dataset.for = m.dataset.menu;
+    dd.innerHTML = MENUS[m.dataset.menu]().map(it => it ? `<button data-cmd="${it[3]}"><span class="chk">${it[0]}</span>${it[1]}<span class="kb">${it[2]}</span></button>` : '<hr>').join('');
+    const rc = m.getBoundingClientRect();
+    dd.style.left = Math.max(8, Math.min(rc.left, window.innerWidth - 330)) + 'px'; dd.style.top = rc.bottom + 2 + 'px';
+    dd.hidden = false; e.stopPropagation();
+  });
+  dd.addEventListener('click', e => {
+    const b = e.target.closest('[data-cmd]'); if (!b) return; const c = b.dataset.cmd;
+    if (c === 'autohide') S.autoHide = !S.autoHide; else if (c === 'plain') S.plain = !S.plain;
+    save(); closeMenu();
+    if (c === 'boss') setTab('decoy'); else render();
+  });
+  document.addEventListener('click', e => { if (!dd.hidden && !dd.contains(e.target) && !e.target.closest('[data-menu]')) closeMenu(); });
+  const hideNow = () => { if (S.autoHide && tab !== 'decoy') { if (document.activeElement) document.activeElement.blur(); setTab('decoy'); } };
+  window.addEventListener('blur', hideNow);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hideNow(); });
+
+  window.__sheetgames = { S, bj, bac, pk, hl, ms, g2, sdNew, sdSolve, run, setTab, eval5, best, qualifies };
   render();
 })();
 </script>

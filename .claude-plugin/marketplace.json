@@ -1,0 +1,14 @@
+{
+  "name": "suoluna",
+  "owner": {
+    "name": "soluna2123"
+  },
+  "description": "soluna2123의 Claude Code 모드 모음",
+  "plugins": [
+    {
+      "name": "token-meter",
+      "source": "./claude-plugins/token-meter",
+      "description": "코딩하는 동안 토큰 사용량을 실시간으로 보여주는 모드"
+    }
+  ]
+}

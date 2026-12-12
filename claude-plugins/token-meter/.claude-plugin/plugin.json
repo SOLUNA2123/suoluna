@@ -1,0 +1,10 @@
+{
+  "name": "token-meter",
+  "version": "0.1.0",
+  "description": "코딩하는 동안 토큰 사용량을 실시간으로 보여주는 모드 (패널, 프롬프트 위 줄, 상태 표시줄)",
+  "author": {
+    "name": "soluna2123"
+  },
+  "license": "AGPL-3.0-only",
+  "types": "./types/index.d.ts"
+}
